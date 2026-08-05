@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   LayoutDashboard,
@@ -21,70 +21,16 @@ import {
 import Logo from '../components/Logo';
 import Button from '../components/Button';
 import Input from '../components/Input';
+import api from '../services/api';
 
-const STATS = [
-  { label: 'Total Tasks', value: 24, icon: ListTodo, color: 'text-blue-600', bg: 'bg-blue-50' },
-  { label: 'Completed', value: 18, icon: CheckCircle2, color: 'text-[#1d5335]', bg: 'bg-[#1d5335]/10' },
-  { label: 'Pending', value: 4, icon: Clock, color: 'text-amber-600', bg: 'bg-amber-50' },
-  { label: 'Overdue', value: 2, icon: AlertCircle, color: 'text-red-600', bg: 'bg-red-50' },
+const STAT_CONFIG = [
+  { label: 'Total Tasks', key: 'totalTasks', icon: ListTodo, color: 'text-blue-600', bg: 'bg-blue-50' },
+  { label: 'Completed', key: 'completedTasks', icon: CheckCircle2, color: 'text-[#1d5335]', bg: 'bg-[#1d5335]/10' },
+  { label: 'Pending', key: 'pendingTasks', icon: Clock, color: 'text-amber-600', bg: 'bg-amber-50' },
+  { label: 'Overdue', key: 'overdueTasks', icon: AlertCircle, color: 'text-red-600', bg: 'bg-red-50' },
 ];
 
 const TASK_FILTERS = ['All Tasks', 'Pending', 'Completed', 'High Priority', 'Due Today'];
-
-const RECENT_TASKS = [
-  {
-    id: 1,
-    title: 'Update project documentation',
-    description: 'Review and update API docs for the auth module.',
-    tags: ['HIGH PRIORITY', 'DOCS'],
-    dueDate: 'Aug 5, 2026',
-    status: 'pending',
-    completed: false,
-  },
-  {
-    id: 2,
-    title: 'Design system audit',
-    description: 'Ensure all components follow the light theme guidelines.',
-    tags: ['DESIGN'],
-    dueDate: 'Aug 6, 2026',
-    status: 'in-progress',
-    completed: false,
-  },
-  {
-    id: 3,
-    title: 'Connect Spring Boot auth API',
-    description: 'Authentication and token handling integration.',
-    tags: ['BACKEND'],
-    dueDate: 'Aug 3, 2026',
-    status: 'completed',
-    completed: true,
-  },
-  {
-    id: 4,
-    title: 'Sprint planning meeting prep',
-    description: 'Prepare backlog items for the upcoming sprint.',
-    tags: ['MEETING'],
-    dueDate: 'Aug 7, 2026',
-    status: 'pending',
-    completed: false,
-  },
-];
-
-const UPCOMING_DEADLINES = [
-  { id: 1, title: 'Design Review Sync', time: '2:00 PM', date: 'Today', urgent: true },
-  { id: 2, title: 'Submit Expense Reports', time: '5:00 PM', date: 'Tomorrow', urgent: false },
-  { id: 3, title: 'Team Retrospective', time: '10:00 AM', date: 'Friday', urgent: false },
-];
-
-const WEEKLY_PROGRESS = [
-  { day: 'M', value: 60 },
-  { day: 'T', value: 80 },
-  { day: 'W', value: 45 },
-  { day: 'T', value: 90 },
-  { day: 'F', value: 75 },
-  { day: 'S', value: 30 },
-  { day: 'S', value: 20 },
-];
 
 const SIDEBAR_LINKS = [
   { label: 'Overview', icon: LayoutDashboard, active: true },
@@ -138,6 +84,58 @@ const formatToday = () => {
   });
 };
 
+const formatDueDate = (dueDate) => {
+  if (!dueDate) return 'No due date';
+
+  return new Date(`${dueDate}T00:00:00`).toLocaleDateString('en-US', {
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+  });
+};
+
+const isDueToday = (dueDate) => dueDate === getDateKey(new Date());
+
+const getDateKey = (date) => {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+
+  return `${year}-${month}-${day}`;
+};
+
+const getWeeklyProgress = (tasks) => {
+  const today = new Date();
+  const startOfWeek = new Date(today);
+  const daysSinceMonday = (today.getDay() + 6) % 7;
+  startOfWeek.setDate(today.getDate() - daysSinceMonday);
+  startOfWeek.setHours(0, 0, 0, 0);
+
+  const completedByDate = tasks
+    .filter((task) => task.completed && task.dueDate)
+    .reduce((counts, task) => {
+      counts[task.dueDate] = (counts[task.dueDate] || 0) + 1;
+      return counts;
+    }, {});
+
+  const week = Array.from({ length: 7 }, (_, index) => {
+    const date = new Date(startOfWeek);
+    date.setDate(startOfWeek.getDate() + index);
+
+    return {
+      day: date.toLocaleDateString('en-US', { weekday: 'narrow' }),
+      value: completedByDate[getDateKey(date)] || 0,
+    };
+  });
+
+  const highestValue = Math.max(...week.map((entry) => entry.value), 1);
+
+  return week.map((entry) => ({
+    ...entry,
+    height: (entry.value / highestValue) * 100,
+  }));
+};
+
 const Dashboard = () => {
   const navigate = useNavigate();
   const userString = localStorage.getItem('user');
@@ -146,18 +144,66 @@ const Dashboard = () => {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [activeFilter, setActiveFilter] = useState('All Tasks');
+  const [dashboard, setDashboard] = useState(null);
+  const [tasks, setTasks] = useState([]);
+  const [isLoadingDashboard, setIsLoadingDashboard] = useState(true);
+  const [dashboardError, setDashboardError] = useState('');
 
-  const handleLogout = () => {
+  const loadDashboard = useCallback(async () => {
+    setIsLoadingDashboard(true);
+    setDashboardError('');
+
+    try {
+      const [dashboardResponse, tasksResponse] = await Promise.all([
+        api.get('/dashboard'),
+        api.get('/tasks/all'),
+      ]);
+
+      setDashboard(dashboardResponse.data);
+      setTasks(tasksResponse.data);
+    } catch (error) {
+      setDashboardError(
+        error.response?.status === 401 || error.response?.status === 403
+          ? 'Your session has expired. Please sign in again.'
+          : 'Unable to load your dashboard. Please try again.'
+      );
+    } finally {
+      setIsLoadingDashboard(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    const loadTimer = window.setTimeout(() => {
+      loadDashboard();
+    }, 0);
+
+    return () => window.clearTimeout(loadTimer);
+  }, [loadDashboard]);
+
+  const handleLogout = async () => {
+    try {
+      await api.post('/auth/logout');
+    } catch {
+      // Clear the local session even if the refresh-token cookie has already expired.
+    }
+
     localStorage.removeItem('token');
     localStorage.removeItem('user');
     navigate('/login');
   };
 
-  const filteredTasks = RECENT_TASKS.filter((task) => {
+  const recentTasks = (dashboard?.recentTasks || []).map((task) => ({
+    ...task,
+    dueDateLabel: formatDueDate(task.dueDate),
+    status: task.completed ? 'completed' : 'pending',
+    tags: [],
+  }));
+
+  const filteredTasks = recentTasks.filter((task) => {
     const matchesSearch =
       !searchQuery ||
       task.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      task.description.toLowerCase().includes(searchQuery.toLowerCase());
+      task.description?.toLowerCase().includes(searchQuery.toLowerCase());
 
     if (!matchesSearch) return false;
 
@@ -169,13 +215,21 @@ const Dashboard = () => {
       case 'High Priority':
         return task.tags.includes('HIGH PRIORITY');
       case 'Due Today':
-        return task.dueDate.includes('Aug 5');
+        return isDueToday(task.dueDate);
       default:
         return true;
     }
   });
 
-  const progressPercent = 75;
+  const totalTasks = dashboard?.totalTasks ?? 0;
+  const completedTasks = dashboard?.completedTasks ?? 0;
+  const progressPercent = totalTasks ? Math.round((completedTasks / totalTasks) * 100) : 0;
+  const today = getDateKey(new Date());
+  const upcomingTasks = tasks
+    .filter((task) => task.dueDate && !task.completed && task.dueDate >= today)
+    .sort((firstTask, secondTask) => firstTask.dueDate.localeCompare(secondTask.dueDate))
+    .slice(0, 5);
+  const weeklyProgress = getWeeklyProgress(tasks);
 
   return (
     <div className="min-h-screen bg-[#fafafa] font-sans text-neutral-900">
@@ -327,7 +381,7 @@ const Dashboard = () => {
                 Welcome back, {getDisplayName(user)}
               </h1>
               <p className="text-sm text-neutral-500">
-                You have 4 pending tasks needing attention today.
+                You have {dashboard?.pendingTasks ?? 0} pending tasks needing attention today.
               </p>
             </div>
             <Button variant="primary" icon={Plus} className="h-10 shrink-0 px-5 text-xs">
@@ -337,7 +391,7 @@ const Dashboard = () => {
 
           {/* Stats */}
           <section className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
-            {STATS.map(({ label, value, icon: Icon, color, bg }) => (
+            {STAT_CONFIG.map(({ label, key, icon: Icon, color, bg }) => (
               <div
                 key={label}
                 className="rounded-[16px] border border-neutral-200/80 bg-white p-4 shadow-[0_2px_6px_-2px_rgba(0,0,0,0.04)] sm:p-5"
@@ -347,7 +401,9 @@ const Dashboard = () => {
                     <p className="text-xs font-medium uppercase tracking-wide text-neutral-500">
                       {label}
                     </p>
-                    <p className="mt-1 text-2xl font-bold text-neutral-900">{value}</p>
+                    <p className="mt-1 text-2xl font-bold text-neutral-900">
+                      {isLoadingDashboard ? '—' : dashboard?.[key] ?? 0}
+                    </p>
                   </div>
                   <div className={`flex h-10 w-10 items-center justify-center rounded-xl ${bg}`}>
                     <Icon className={`h-5 w-5 ${color}`} />
@@ -385,7 +441,22 @@ const Dashboard = () => {
               </div>
 
               <div className="space-y-3">
-                {filteredTasks.map((task) => (
+                {isLoadingDashboard && (
+                  <div className="rounded-[16px] border border-dashed border-neutral-200 bg-white p-8 text-center">
+                    <p className="text-sm text-neutral-500">Loading tasks...</p>
+                  </div>
+                )}
+
+                {!isLoadingDashboard && dashboardError && (
+                  <div className="rounded-[16px] border border-dashed border-neutral-200 bg-white p-8 text-center">
+                    <p className="text-sm text-neutral-500">{dashboardError}</p>
+                    <Button variant="ghost" onClick={loadDashboard} className="mt-3 text-xs">
+                      Try Again
+                    </Button>
+                  </div>
+                )}
+
+                {!isLoadingDashboard && !dashboardError && filteredTasks.map((task) => (
                   <article
                     key={task.id}
                     className="rounded-[16px] border border-neutral-200/80 bg-white p-4 shadow-[0_2px_6px_-2px_rgba(0,0,0,0.04)] transition-shadow hover:shadow-[0_4px_12px_-4px_rgba(0,0,0,0.08)]"
@@ -409,7 +480,9 @@ const Dashboard = () => {
                         >
                           {task.title}
                         </h3>
-                        <p className="mt-0.5 text-xs text-neutral-500">{task.description}</p>
+                        <p className="mt-0.5 text-xs text-neutral-500">
+                          {task.description || 'No description provided.'}
+                        </p>
 
                         <div className="mt-2 flex flex-wrap items-center gap-2">
                           {task.tags.map((tag) => (
@@ -427,7 +500,7 @@ const Dashboard = () => {
                         <div className="mt-2 flex items-center gap-3 text-xs text-neutral-400">
                           <span className="flex items-center gap-1">
                             <Calendar className="h-3 w-3" />
-                            {task.dueDate}
+                            {task.dueDateLabel}
                           </span>
                           <span
                             className={`font-medium capitalize ${
@@ -446,7 +519,7 @@ const Dashboard = () => {
                   </article>
                 ))}
 
-                {filteredTasks.length === 0 && (
+                {!isLoadingDashboard && !dashboardError && filteredTasks.length === 0 && (
                   <div className="rounded-[16px] border border-dashed border-neutral-200 bg-white p-8 text-center">
                     <p className="text-sm text-neutral-500">No tasks match your current filter.</p>
                   </div>
@@ -460,26 +533,45 @@ const Dashboard = () => {
               <section className="rounded-[16px] border border-neutral-200/80 bg-white p-5 shadow-[0_2px_6px_-2px_rgba(0,0,0,0.04)]">
                 <h2 className="mb-4 text-base font-semibold text-neutral-900">Upcoming Deadlines</h2>
                 <div className="space-y-4">
-                  {UPCOMING_DEADLINES.map((item, index) => (
-                    <div key={item.id} className="flex gap-3">
+                  {isLoadingDashboard && (
+                    <p className="text-sm text-neutral-500">Loading deadlines...</p>
+                  )}
+
+                  {!isLoadingDashboard && dashboardError && (
+                    <p className="text-sm text-neutral-500">{dashboardError}</p>
+                  )}
+
+                  {!isLoadingDashboard && !dashboardError && upcomingTasks.map((task, index) => {
+                    const item = {
+                      time: 'Due',
+                      date: formatDueDate(task.dueDate),
+                    };
+
+                    return (
+                    <div key={task.id} className="flex gap-3">
                       <div className="flex flex-col items-center">
                         <div
                           className={`h-2.5 w-2.5 rounded-full ${
-                            item.urgent ? 'bg-[#1d5335]' : 'bg-neutral-300'
+                            isDueToday(task.dueDate) ? 'bg-[#1d5335]' : 'bg-neutral-300'
                           }`}
                         />
-                        {index < UPCOMING_DEADLINES.length - 1 && (
+                        {index < upcomingTasks.length - 1 && (
                           <div className="mt-1 w-px flex-1 bg-neutral-200" />
                         )}
                       </div>
                       <div className="min-w-0 flex-1 pb-3">
-                        <p className="text-sm font-medium text-neutral-900">{item.title}</p>
+                        <p className="text-sm font-medium text-neutral-900">{task.title}</p>
                         <p className="text-xs text-neutral-500">
                           {item.time} · {item.date}
                         </p>
                       </div>
                     </div>
-                  ))}
+                    );
+                  })}
+
+                  {!isLoadingDashboard && !dashboardError && upcomingTasks.length === 0 && (
+                    <p className="text-sm text-neutral-500">No upcoming deadlines.</p>
+                  )}
                 </div>
               </section>
 
@@ -518,7 +610,9 @@ const Dashboard = () => {
                   </div>
                   <div>
                     <p className="text-sm font-medium text-neutral-900">Tasks Completed</p>
-                    <p className="text-xs text-neutral-500">18 of 24 tasks this week</p>
+                    <p className="text-xs text-neutral-500">
+                      {completedTasks} of {totalTasks} tasks completed
+                    </p>
                   </div>
                 </div>
 
@@ -530,15 +624,15 @@ const Dashboard = () => {
                 </div>
 
                 <div className="flex items-end justify-between gap-1 pt-2">
-                  {WEEKLY_PROGRESS.map((entry, i) => (
+                  {weeklyProgress.map((entry, i) => (
                     <div key={i} className="flex flex-1 flex-col items-center gap-1">
                       <div
                         className="w-full max-w-[28px] rounded-sm bg-[#1d5335]/15"
-                        style={{ height: `${Math.max(entry.value * 0.5, 8)}px` }}
+                        style={{ height: `${entry.value ? Math.max(entry.height * 0.5, 8) : 4}px` }}
                       >
                         <div
                           className="w-full rounded-sm bg-[#1d5335]"
-                          style={{ height: `${entry.value * 0.5}px` }}
+                          style={{ height: `${entry.height * 0.5}px` }}
                         />
                       </div>
                       <span className="text-[10px] font-medium text-neutral-400">{entry.day}</span>
