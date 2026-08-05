@@ -229,10 +229,10 @@ const SignUp = () => {
 
     try {
       const res = await api.post("/auth/signup", {
-        name: formData.name.trim(),
-        email: formData.email.trim(),
-        password: formData.password,
-      });
+  username: formData.name.trim(),
+  email: formData.email.trim(),
+  password: formData.password,
+});
 
       const data = res.data;
       const token = data.accessToken || data.token || data.jwt;
