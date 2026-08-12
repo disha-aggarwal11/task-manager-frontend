@@ -48,32 +48,55 @@ public class AuthController {
 
         LoginResponse loginResponse = authService.login(request);
 
+        boolean rememberMe = request.rememberMe() != null && request.rememberMe();
         CookieUtil.addRefreshTokenCookie(
                 response,
-                loginResponse.refreshToken()
+                loginResponse.refreshToken(),
+                rememberMe
         );
 
         return ResponseEntity.ok(
                 new LoginResponse(
                         loginResponse.accessToken(),
-                        null
+                        null,
+                        loginResponse.user()
                 )
         );
     }
     @PostMapping("/refresh-token")
-    public LoginResponse refreshToken(
-            @CookieValue("refreshToken") String refreshToken) {
+    public ResponseEntity<LoginResponse> refreshToken(
+            @CookieValue(name = "refreshToken", required = false) String refreshTokenCookie,
+            @RequestBody(required = false) RefreshTokenRequest requestBody) {
 
-        return authService.refreshToken(
-                new RefreshTokenRequest(refreshToken)
+        String token = (requestBody != null && requestBody.refreshToken() != null && !requestBody.refreshToken().isBlank())
+                ? requestBody.refreshToken()
+                : refreshTokenCookie;
+
+        if (token == null || token.isBlank()) {
+            return ResponseEntity.status(401).build();
+        }
+
+        return ResponseEntity.ok(
+                authService.refreshToken(new RefreshTokenRequest(token))
         );
     }
     @PostMapping("/logout")
     public ResponseEntity<String> logout(
-            @CookieValue("refreshToken") String refreshToken,
+            @CookieValue(name = "refreshToken", required = false) String refreshTokenCookie,
+            @RequestBody(required = false) RefreshTokenRequest requestBody,
             HttpServletResponse response) {
 
-        authService.logout(refreshToken);
+        String token = (requestBody != null && requestBody.refreshToken() != null && !requestBody.refreshToken().isBlank())
+                ? requestBody.refreshToken()
+                : refreshTokenCookie;
+
+        if (token != null && !token.isBlank()) {
+            try {
+                authService.logout(token);
+            } catch (Exception e) {
+                // Ignore if token is already invalidated
+            }
+        }
 
         CookieUtil.clearRefreshTokenCookie(response);
 

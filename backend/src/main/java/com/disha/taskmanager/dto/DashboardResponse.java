@@ -7,5 +7,5 @@ public record DashboardResponse(
         long completedTasks,
         long pendingTasks,
         long overdueTasks,
-        List<TaskResponse> recentTasks
+        List<TaskResponse> upcomingTasks
 ) {}

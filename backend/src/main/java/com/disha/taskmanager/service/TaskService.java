@@ -1,7 +1,9 @@
 package com.disha.taskmanager.service;
 
 import com.disha.taskmanager.entity.TaskEntity;
+import com.disha.taskmanager.entity.UserEntity;
 import com.disha.taskmanager.repository.TaskRepository;
+import com.disha.taskmanager.repository.UserRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.data.domain.*;
 import com.disha.taskmanager.dto.TaskRequest;
@@ -15,61 +17,56 @@ import java.util.List;
 public class TaskService {
 
     private final TaskRepository repository;
+    private final UserRepository userRepository;
 
-    public TaskService(TaskRepository repository) {
+    public TaskService(TaskRepository repository, UserRepository userRepository) {
         this.repository = repository;
+        this.userRepository = userRepository;
     }
 
-    public TaskResponse createTask(TaskRequest request) {
+    private UserEntity getUser(String userEmail) {
+        if (userEmail == null) {
+            throw new RuntimeException("User email is required");
+        }
+        return userRepository.findByEmail(userEmail)
+                .orElseThrow(() -> new RuntimeException("User not found: " + userEmail));
+    }
+
+    public TaskResponse createTask(TaskRequest request, String userEmail) {
+        UserEntity user = getUser(userEmail);
 
         TaskEntity task = new TaskEntity();
-
         task.setTitle(request.title());
         task.setDescription(request.description());
         task.setCompleted(request.completed());
         task.setDueDate(request.dueDate());
+        task.setUser(user);
 
         TaskEntity savedTask = repository.save(task);
 
-        return new TaskResponse(
-                savedTask.getId(),
-                savedTask.getTitle(),
-                savedTask.getDescription(),
-                savedTask.isCompleted(),
-                savedTask.getDueDate()
-        );
+        return toTaskResponse(savedTask);
     }
-    public List<TaskResponse> getAllTasks() {
 
-        return repository.findAll()
-                .stream()
-                .map(task -> new TaskResponse(
-                        task.getId(),
-                        task.getTitle(),
-                        task.getDescription(),
-                        task.isCompleted(),
-                        task.getDueDate()
-                ))
+    public List<TaskResponse> getAllTasks(String userEmail) {
+        UserEntity user = getUser(userEmail);
+        List<TaskEntity> tasks = repository.findByUser(user);
+
+        return tasks.stream()
+                .map(this::toTaskResponse)
                 .toList();
     }
-    public TaskResponse getById(Long id) {
 
-        TaskEntity task = repository.findById(id)
+    public TaskResponse getById(Long id, String userEmail) {
+        UserEntity user = getUser(userEmail);
+        TaskEntity task = repository.findByIdAndUser(id, user)
                 .orElseThrow(() -> new RuntimeException("Task not found."));
 
-        return new TaskResponse(
-                task.getId(),
-                task.getTitle(),
-                task.getDescription(),
-                task.isCompleted(),
-                task.getDueDate()
-        );
+        return toTaskResponse(task);
     }
 
-    public TaskResponse updateTask(Long id,
-                                   TaskRequest request) {
-
-        TaskEntity existingTask = repository.findById(id)
+    public TaskResponse updateTask(Long id, TaskRequest request, String userEmail) {
+        UserEntity user = getUser(userEmail);
+        TaskEntity existingTask = repository.findByIdAndUser(id, user)
                 .orElseThrow(() -> new RuntimeException("Task not found."));
 
         existingTask.setTitle(request.title());
@@ -79,44 +76,34 @@ public class TaskService {
 
         TaskEntity updatedTask = repository.save(existingTask);
 
-        return new TaskResponse(
-                updatedTask.getId(),
-                updatedTask.getTitle(),
-                updatedTask.getDescription(),
-                updatedTask.isCompleted(),
-                updatedTask.getDueDate()
-        );
+        return toTaskResponse(updatedTask);
     }
 
-    public void delete(Long id) {
-
-        if (!repository.existsById(id)) {
-            throw new RuntimeException("Task not found.");
-        }
-
-        repository.deleteById(id);
-    }
-    public Page<TaskResponse> getTasks(int page,
-                                       int size,
-                                       String sortBy) {
-
-        return repository.findAll(
-                PageRequest.of(page, size, Sort.by(sortBy))
-        ).map(task -> new TaskResponse(
-                task.getId(),
-                task.getTitle(),
-                task.getDescription(),
-                task.isCompleted(),
-                task.getDueDate()
-        ));
+    public void delete(Long id, String userEmail) {
+        UserEntity user = getUser(userEmail);
+        TaskEntity existingTask = repository.findByIdAndUser(id, user)
+                .orElseThrow(() -> new RuntimeException("Task not found."));
+        repository.delete(existingTask);
     }
 
-    public DashboardResponse getDashboard() {
+    public Page<TaskResponse> getTasks(int page, int size, String sortBy, String userEmail) {
+        UserEntity user = getUser(userEmail);
+        Pageable pageable = PageRequest.of(page, size, Sort.by(sortBy));
 
-        long totalTasks = repository.count();
-        long completedTasks = repository.countByCompleted(true);
+        Page<TaskEntity> pageResult = repository.findByUser(user, pageable);
 
-        List<TaskResponse> recentTasks = repository.findTop5ByOrderByIdDesc()
+        return pageResult.map(this::toTaskResponse);
+    }
+
+    public DashboardResponse getDashboard(String userEmail) {
+        UserEntity user = getUser(userEmail);
+        
+        long totalTasks = repository.countByUser(user);
+        long completedTasks = repository.countByUserAndCompleted(user, true);
+        long pendingTasks = repository.countByUserAndCompleted(user, false);
+        long overdueTasks = repository.countByUserAndCompletedFalseAndDueDateBefore(user, LocalDate.now());
+
+        List<TaskResponse> upcomingTasks = repository.findByUserAndCompletedFalseAndDueDateIsNotNullOrderByDueDateAsc(user)
                 .stream()
                 .map(this::toTaskResponse)
                 .toList();
@@ -124,14 +111,13 @@ public class TaskService {
         return new DashboardResponse(
                 totalTasks,
                 completedTasks,
-                repository.countByCompleted(false),
-                repository.countByCompletedFalseAndDueDateBefore(LocalDate.now()),
-                recentTasks
+                pendingTasks,
+                overdueTasks,
+                upcomingTasks
         );
     }
 
     private TaskResponse toTaskResponse(TaskEntity task) {
-
         return new TaskResponse(
                 task.getId(),
                 task.getTitle(),

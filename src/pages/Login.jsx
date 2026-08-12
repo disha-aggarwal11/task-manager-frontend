@@ -112,6 +112,7 @@ const Login = () => {
       const res = await api.post("/auth/login", {
         email: formData.email.trim(),
         password: formData.password,
+        rememberMe: formData.rememberMe,
       });
 
       const data = res.data;

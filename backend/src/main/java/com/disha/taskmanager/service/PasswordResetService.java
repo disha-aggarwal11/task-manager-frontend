@@ -38,10 +38,9 @@ public class PasswordResetService {
 
         String token = UUID.randomUUID().toString();
 
-        PasswordResetToken resetToken = tokenRepository
-                .findByUser(user)
-                .orElse(new PasswordResetToken());
+        tokenRepository.deleteByUser(user);
 
+        PasswordResetToken resetToken = new PasswordResetToken();
         resetToken.setUser(user);
         resetToken.setToken(token);
         resetToken.setExpiryDate(LocalDateTime.now().plusMinutes(15));

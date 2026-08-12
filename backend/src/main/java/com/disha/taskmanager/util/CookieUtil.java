@@ -10,9 +10,9 @@ public class CookieUtil {
 
     public static void addRefreshTokenCookie(
             HttpServletResponse response,
-            String refreshToken
+            String refreshToken,
+            boolean rememberMe
     ) {
-
         Cookie cookie = new Cookie(
                 "refreshToken",
                 refreshToken
@@ -21,9 +21,17 @@ public class CookieUtil {
         cookie.setHttpOnly(true);
         cookie.setSecure(false);
         cookie.setPath("/");
-        cookie.setMaxAge(7 * 24 * 60 * 60);
+        int maxAge = rememberMe ? 30 * 24 * 60 * 60 : 7 * 24 * 60 * 60;
+        cookie.setMaxAge(maxAge);
 
         response.addCookie(cookie);
+    }
+
+    public static void addRefreshTokenCookie(
+            HttpServletResponse response,
+            String refreshToken
+    ) {
+        addRefreshTokenCookie(response, refreshToken, false);
     }
 
     public static void clearRefreshTokenCookie(
@@ -43,4 +51,4 @@ public class CookieUtil {
         response.addCookie(cookie);
     }
 
-}
+}

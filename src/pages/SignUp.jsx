@@ -232,7 +232,7 @@ const SignUp = () => {
   username: formData.name.trim(),
   email: formData.email.trim(),
   password: formData.password,
-});
+});3
 
       const data = res.data;
       const token = data.accessToken || data.token || data.jwt;

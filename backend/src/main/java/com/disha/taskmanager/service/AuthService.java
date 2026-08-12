@@ -70,12 +70,20 @@ public class AuthService {
 
         String accessToken = jwtService.generateToken(user);
 
+        boolean rememberMe = request.rememberMe() != null && request.rememberMe();
         RefreshToken refreshToken =
-                refreshTokenService.createRefreshToken(user);
+                refreshTokenService.createRefreshToken(user, rememberMe);
+
+        UserResponse userResponse = new UserResponse(
+                user.getId(),
+                user.getUsername(),
+                user.getEmail()
+        );
 
         return new LoginResponse(
                 accessToken,
-                refreshToken.getToken()
+                refreshToken.getToken(),
+                userResponse
         );
     }
 
@@ -95,9 +103,16 @@ public class AuthService {
         String accessToken =
                 jwtService.generateAccessToken(user);
 
+        UserResponse userResponse = new UserResponse(
+                user.getId(),
+                user.getUsername(),
+                user.getEmail()
+        );
+
         return new LoginResponse(
                 accessToken,
-                refreshToken.getToken()
+                refreshToken.getToken(),
+                userResponse
         );
     }
     public void logout(String refreshToken) {
@@ -118,9 +133,16 @@ public class AuthService {
         RefreshToken refreshToken =
                 refreshTokenService.createRefreshToken(user);
 
+        UserResponse userResponse = new UserResponse(
+                user.getId(),
+                user.getUsername(),
+                user.getEmail()
+        );
+
         return new LoginResponse(
                 accessToken,
-                refreshToken.getToken()
+                refreshToken.getToken(),
+                userResponse
         );
     }
 }

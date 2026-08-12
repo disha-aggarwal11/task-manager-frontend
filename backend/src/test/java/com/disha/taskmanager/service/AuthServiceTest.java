@@ -161,7 +161,7 @@ class AuthServiceTest {
         when(jwtService.generateToken(user))
                 .thenReturn("access-token");
 
-        when(refreshTokenService.createRefreshToken(user))
+        when(refreshTokenService.createRefreshToken(eq(user), anyBoolean()))
                 .thenReturn(refreshToken);
 
         // Act
@@ -177,7 +177,7 @@ class AuthServiceTest {
                 user.getPassword());
 
         verify(jwtService).generateToken(user);
-        verify(refreshTokenService).createRefreshToken(user);
+        verify(refreshTokenService).createRefreshToken(eq(user), anyBoolean());
     }
     @Test
     void loginShouldThrowExceptionWhenUserDoesNotExist() {

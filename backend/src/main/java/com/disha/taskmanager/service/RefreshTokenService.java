@@ -23,7 +23,7 @@ public class RefreshTokenService {
         this.refreshTokenRepository = refreshTokenRepository;
     }
 
-    public RefreshToken createRefreshToken(UserEntity user) {
+    public RefreshToken createRefreshToken(UserEntity user, boolean rememberMe) {
 
         Optional<RefreshToken> existingToken =
                 refreshTokenRepository.findByUser(user);
@@ -36,11 +36,17 @@ public class RefreshTokenService {
 
         refreshToken.setToken(UUID.randomUUID().toString());
 
+        long duration = rememberMe ? 30L * 24 * 60 * 60 * 1000 : refreshTokenDuration;
+
         refreshToken.setExpiryDate(
-                Instant.now().plusMillis(refreshTokenDuration)
+                Instant.now().plusMillis(duration)
         );
 
         return refreshTokenRepository.save(refreshToken);
+    }
+
+    public RefreshToken createRefreshToken(UserEntity user) {
+        return createRefreshToken(user, false);
     }
 
     public Optional<RefreshToken> findByToken(String token) {
