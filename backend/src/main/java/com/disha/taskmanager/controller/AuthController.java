@@ -108,8 +108,6 @@ public class AuthController {
     public ResponseEntity<String> forgotPassword(
             @RequestBody ForgotPasswordRequest request
     ) {
-        System.out.println("===== FORGOT PASSWORD CONTROLLER HIT =====");
-
         String token = passwordResetService.createPasswordResetToken(
                 request.email()
         );

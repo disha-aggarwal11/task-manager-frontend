@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import { useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { AlertCircle, Check, CheckCircle2, X } from "lucide-react";
 import Logo from "../components/Logo";

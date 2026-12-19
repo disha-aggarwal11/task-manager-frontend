@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import { useState } from "react";
 import { Link } from "react-router-dom";
 import { AlertCircle, ArrowLeft, CheckCircle2 } from "lucide-react";
 import Logo from "../components/Logo";
@@ -84,58 +84,24 @@ const ForgotPassword = () => {
       });
 
       setSubmitted(true);
-      } catch (err) {
-  console.group("Forgot Password Error");
+    } catch (err) {
+      const { fieldErrors, message } = parseBackendErrors(err.response?.data);
 
-  console.log("Full Error:", err);
-  console.log("Status:", err.response?.status);
-  console.log("Status Text:", err.response?.statusText);
-  console.log("Response Data:", err.response?.data);
-  console.log("Headers:", err.response?.headers);
-  console.log("Request:", err.request);
-  console.log("Message:", err.message);
+      if (fieldErrors.email) {
+        setError(fieldErrors.email);
+        setTouched(true);
+      }
 
-  console.groupEnd();
-
-  const { fieldErrors, message } = parseBackendErrors(err.response?.data);
-
-  if (fieldErrors.email) {
-    setError(fieldErrors.email);
-    setTouched(true);
-  }
-
-  if (message) {
-    setApiError(message);
-  } else if (err.response) {
-    setApiError(
-      `Server Error (${err.response.status})`
-    );
-  } else if (err.request) {
-    setApiError(
-      "Request sent but no response received from server."
-    );
-  } else {
-    setApiError(err.message || "Unknown error occurred.");
-  }
-}
-      
-    // } catch (err) {
-    //   const { fieldErrors, message } = parseBackendErrors(err.response?.data);
-
-    //   if (fieldErrors.email) {
-    //     setError(fieldErrors.email);
-    //     setTouched(true);
-    //   }
-
-    //   if (message) {
-    //     setApiError(message);
-    //   } else if (err.request) {
-    //     setApiError("Unable to connect to the server.");
-    //   } else if (!fieldErrors.email) {
-    //     setApiError("Something went wrong. Please try again.");
-    //   }
-    // } 
-    finally {
+      if (message) {
+        setApiError(message);
+      } else if (err.response) {
+        setApiError(`Server error (${err.response.status}). Please try again.`);
+      } else if (err.request) {
+        setApiError("Unable to connect to the server.");
+      } else if (!fieldErrors.email) {
+        setApiError("Something went wrong. Please try again.");
+      }
+    } finally {
       setIsLoading(false);
     }
   };

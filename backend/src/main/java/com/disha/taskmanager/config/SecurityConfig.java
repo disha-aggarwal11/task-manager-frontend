@@ -3,6 +3,8 @@ package com.disha.taskmanager.config;
 import com.disha.taskmanager.security.JwtFilter;
 
 import com.disha.taskmanager.security.OAuth2LoginSuccessHandler;
+import jakarta.servlet.http.HttpServletResponse;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.security.config.Customizer;
@@ -21,6 +23,9 @@ public class SecurityConfig {
 
     private final JwtFilter jwtFilter;
     private final OAuth2LoginSuccessHandler successHandler;
+
+    @Value("${app.frontend-url:http://localhost:5173}")
+    private String frontendUrl;
 
     public SecurityConfig(JwtFilter jwtFilter, OAuth2LoginSuccessHandler successHandler
     ) {
@@ -48,13 +53,24 @@ public class SecurityConfig {
                                 "/swagger-ui/**",
                                 "/swagger-ui.html"
                         ).permitAll()
-                        .requestMatchers("/admin/**").hasRole("ADMIN")
+                        .requestMatchers("/admin/**", "/users/**").hasRole("ADMIN")
                         .anyRequest().authenticated()
                 )
 
-//                .oauth2Login(oauth -> oauth
-//                        .successHandler(successHandler)
-//                )
+                .exceptionHandling(ex -> ex
+                        .authenticationEntryPoint((request, response, authException) -> {
+                            response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
+                            response.setContentType("application/json");
+                            response.getWriter().write("{\"message\":\"Authentication required\"}");
+                        })
+                )
+
+                .oauth2Login(oauth -> oauth
+                        .successHandler(successHandler)
+                        .failureHandler((request, response, exception) ->
+                                response.sendRedirect(frontendUrl + "/login?error=access_denied")
+                        )
+                )
 
                 .addFilterBefore(
                         jwtFilter,
@@ -75,8 +91,11 @@ public class SecurityConfig {
 
         CorsConfiguration configuration = new CorsConfiguration();
 
-        configuration.setAllowedOrigins(
-                List.of("http://localhost:5173")
+        configuration.setAllowedOriginPatterns(
+                List.of(
+                        "http://localhost:*",
+                        "http://127.0.0.1:*"
+                )
         );
 
         configuration.setAllowedMethods(

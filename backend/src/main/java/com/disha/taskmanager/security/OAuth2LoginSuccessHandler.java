@@ -9,6 +9,7 @@ import jakarta.servlet.ServletException;
 import jakarta.servlet.http.Cookie;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.oauth2.core.user.OAuth2User;
@@ -25,6 +26,9 @@ public class OAuth2LoginSuccessHandler extends SimpleUrlAuthenticationSuccessHan
     private final PasswordEncoder passwordEncoder;
     private final JwtService jwtService;
     private final RefreshTokenService refreshTokenService;
+
+    @Value("${app.frontend-url:http://localhost:5173}")
+    private String frontendUrl;
 
     public OAuth2LoginSuccessHandler(
             UserRepository repository,
@@ -91,8 +95,10 @@ public class OAuth2LoginSuccessHandler extends SimpleUrlAuthenticationSuccessHan
 
         response.addCookie(cookie);
 
-        response.sendRedirect(
-                "http://localhost:5173/oauth-success?token=" + accessToken
-        );
+        String redirectUrl = frontendUrl + "/oauth-success?token=" + accessToken
+                + "&email=" + java.net.URLEncoder.encode(user.getEmail() != null ? user.getEmail() : "", java.nio.charset.StandardCharsets.UTF_8)
+                + "&name=" + java.net.URLEncoder.encode(user.getUsername() != null ? user.getUsername() : "", java.nio.charset.StandardCharsets.UTF_8);
+
+        response.sendRedirect(redirectUrl);
     }
 }

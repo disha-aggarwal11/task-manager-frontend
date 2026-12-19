@@ -53,7 +53,8 @@ public class AuthService {
         return new UserResponse(
                 savedUser.getId(),
                 savedUser.getUsername(),
-                savedUser.getEmail()
+                savedUser.getEmail(),
+                savedUser.getCreatedAt()
         );
     }
 
@@ -77,7 +78,8 @@ public class AuthService {
         UserResponse userResponse = new UserResponse(
                 user.getId(),
                 user.getUsername(),
-                user.getEmail()
+                user.getEmail(),
+                user.getCreatedAt()
         );
 
         return new LoginResponse(
@@ -106,7 +108,8 @@ public class AuthService {
         UserResponse userResponse = new UserResponse(
                 user.getId(),
                 user.getUsername(),
-                user.getEmail()
+                user.getEmail(),
+                user.getCreatedAt()
         );
 
         return new LoginResponse(
@@ -136,7 +139,8 @@ public class AuthService {
         UserResponse userResponse = new UserResponse(
                 user.getId(),
                 user.getUsername(),
-                user.getEmail()
+                user.getEmail(),
+                user.getCreatedAt()
         );
 
         return new LoginResponse(

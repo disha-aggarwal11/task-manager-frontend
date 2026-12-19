@@ -29,17 +29,18 @@ public class TaskService {
             throw new RuntimeException("User email is required");
         }
         return userRepository.findByEmail(userEmail)
-                .orElseThrow(() -> new RuntimeException("User not found: " + userEmail));
+                .orElseThrow(() -> new RuntimeException("User not found"));
     }
 
     public TaskResponse createTask(TaskRequest request, String userEmail) {
         UserEntity user = getUser(userEmail);
 
         TaskEntity task = new TaskEntity();
-        task.setTitle(request.title());
-        task.setDescription(request.description());
-        task.setCompleted(request.completed());
+        task.setTitle(request.title().trim());
+        task.setDescription(request.description().trim());
+        task.setCompleted(request.resolveCompleted(false));
         task.setDueDate(request.dueDate());
+        task.setPriority(request.resolvePriority("MEDIUM"));
         task.setUser(user);
 
         TaskEntity savedTask = repository.save(task);
@@ -69,10 +70,11 @@ public class TaskService {
         TaskEntity existingTask = repository.findByIdAndUser(id, user)
                 .orElseThrow(() -> new RuntimeException("Task not found."));
 
-        existingTask.setTitle(request.title());
-        existingTask.setDescription(request.description());
-        existingTask.setCompleted(request.completed());
+        existingTask.setTitle(request.title().trim());
+        existingTask.setDescription(request.description().trim());
+        existingTask.setCompleted(request.resolveCompleted(existingTask.isCompleted()));
         existingTask.setDueDate(request.dueDate());
+        existingTask.setPriority(request.resolvePriority(existingTask.getPriority()));
 
         TaskEntity updatedTask = repository.save(existingTask);
 
@@ -97,7 +99,7 @@ public class TaskService {
 
     public DashboardResponse getDashboard(String userEmail) {
         UserEntity user = getUser(userEmail);
-        
+
         long totalTasks = repository.countByUser(user);
         long completedTasks = repository.countByUserAndCompleted(user, true);
         long pendingTasks = repository.countByUserAndCompleted(user, false);
@@ -118,12 +120,15 @@ public class TaskService {
     }
 
     private TaskResponse toTaskResponse(TaskEntity task) {
+        boolean completed = task.isCompleted();
         return new TaskResponse(
                 task.getId(),
                 task.getTitle(),
                 task.getDescription(),
-                task.isCompleted(),
-                task.getDueDate()
+                completed,
+                task.getDueDate(),
+                task.getPriority(),
+                completed ? "COMPLETED" : "PENDING"
         );
     }
 }

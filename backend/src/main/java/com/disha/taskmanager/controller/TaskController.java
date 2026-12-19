@@ -62,6 +62,19 @@ public class TaskController {
         return service.updateTask(id, request, userEmail);
     }
 
+    @PutMapping("/{id}")
+    public TaskResponse replaceTask(
+            @PathVariable Long id,
+            @Valid @RequestBody TaskRequest request,
+            Authentication authentication) {
+
+        if (authentication == null || authentication.getName() == null) {
+            throw new RuntimeException("Authentication required");
+        }
+        String userEmail = authentication.getName();
+        return service.updateTask(id, request, userEmail);
+    }
+
     @DeleteMapping("/{id}")
     public void deleteTask(@PathVariable Long id, Authentication authentication) {
         if (authentication == null || authentication.getName() == null) {

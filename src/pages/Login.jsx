@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { AlertCircle } from "lucide-react";
 import Logo from "../components/Logo";
@@ -45,6 +45,16 @@ const getFieldError = (name, value) => {
   return "";
 };
 
+const getInitialOAuthError = () => {
+  const params = new URLSearchParams(window.location.search);
+  const errorParam = params.get("error");
+  if (!errorParam) return "";
+  if (errorParam.includes("access_denied")) {
+    return "Google sign-in was denied. If your OAuth app is in testing mode, ensure your Google account is added to 'Test users' in Google Cloud Console.";
+  }
+  return "Google sign-in was canceled or failed. Please try again.";
+};
+
 const Login = () => {
   const navigate = useNavigate();
 
@@ -56,7 +66,7 @@ const Login = () => {
 
   const [errors, setErrors] = useState({});
   const [touched, setTouched] = useState({});
-  const [apiError, setApiError] = useState("");
+  const [apiError, setApiError] = useState(getInitialOAuthError);
   const [isLoading, setIsLoading] = useState(false);
 
   const showError = (field) => (touched[field] || errors[field]) && errors[field];
@@ -124,12 +134,17 @@ const Login = () => {
 
       navigate("/dashboard");
     } catch (err) {
-      if (err.response?.status === 401 || err.response?.status === 403)
+      if (err.response?.status === 401 || err.response?.status === 403) {
         setApiError("Invalid email or password.");
-      else if (err.request)
+      } else if (err.response?.data?.message) {
+        setApiError(err.response.data.message);
+      } else if (err.response) {
+        setApiError("Server returned an error. Please try again.");
+      } else if (err.request) {
         setApiError("Unable to connect to the server.");
-      else
+      } else {
         setApiError("Something went wrong.");
+      }
     } finally {
       setIsLoading(false);
     }

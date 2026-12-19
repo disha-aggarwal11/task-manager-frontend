@@ -1,16 +1,39 @@
-# React + Vite
+# Task Manager Frontend
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+A modern React + Vite + Tailwind CSS frontend for the Task Manager Spring Boot API.
 
-Currently, two official plugins are available:
+## Features
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+- **Authentication**: Login, Sign Up, Google OAuth2 sign-in, Forgot Password, and Reset Password flows with automatic JWT access token refresh.
+- **Dashboard (`/dashboard`)**: Live stats, weekly progress chart, upcoming deadlines, priority-aware task creation/editing, and quick filters.
+- **My Tasks (`/tasks`)**: Full task management with status & priority filters, sorting, search (including `?q=` query support), and inline CRUD.
+- **Calendar (`/calendar`)**: Monthly calendar grid with task indicators and quick task scheduling on any selected date.
+- **Projects Board (`/projects`)**: Priority-based Kanban workspace (`High`, `Medium`, `Low`, `Completed`) for organizing and moving tasks.
+- **Reports & Analytics (`/reports`)**: Live completion rate, 7-day activity chart, priority breakdown, and task summary metrics.
+- **Notifications (`/notifications`)**: Automatic deadline alerts for overdue, due-today, upcoming, and completed tasks with read tracking.
+- **Profile (`/profile`)**: View stats, edit username/email (with automatic JWT refresh on email change), and change password.
+- **Help Center (`/help`) & Plans (`/upgrade`)**: Searchable FAQs, quick guides, and plan overview.
 
-## React Compiler
+## Getting Started
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+1. Install dependencies:
+   ```bash
+   npm install
+   ```
+2. Optionally set `VITE_API_BASE_URL` in a `.env` file (defaults to `http://localhost:8080`).
+3. Start the dev server:
+   ```bash
+   npm run dev
+   ```
 
-## Expanding the ESLint configuration
+## Scripts
 
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and [`typescript-eslint`](https://typescript-eslint.io) in your project.
+- `npm run dev` — Start Vite development server
+- `npm run build` — Build for production
+- `npm run lint` — Run ESLint
+- `npm run preview` — Preview production build
+
+## Related Repositories
+
+- Backend API: https://github.com/disha-aggarwal11/task-manager
+- Frontend App: https://github.com/disha-aggarwal11/task-manager-frontend

@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { AlertCircle } from "lucide-react";
 import Logo from "../components/Logo";
@@ -232,7 +232,7 @@ const SignUp = () => {
   username: formData.name.trim(),
   email: formData.email.trim(),
   password: formData.password,
-});3
+});
 
       const data = res.data;
       const token = data.accessToken || data.token || data.jwt;
