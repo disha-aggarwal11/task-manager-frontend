@@ -5,6 +5,10 @@ import ForgotPassword from './pages/ForgotPassword';
 import ResetPassword from './pages/ResetPassword';
 import DashboardType from './pages/DashboardType';
 import Organization from './pages/Organization';
+import MdDashboard from './pages/md/MdDashboard';
+import MdAssignTask from './pages/md/MdAssignTask';
+import MdInProgress from './pages/md/MdInProgress';
+import MdCompleted from './pages/md/MdCompleted';
 import Dashboard from './pages/Dashboard';
 import MyTasks from './pages/MyTasks';
 import Calendar from './pages/Calendar';
@@ -16,11 +20,25 @@ import HelpCenter from './pages/HelpCenter';
 import UpgradePlan from './pages/UpgradePlan';
 import OAuthSuccess from './pages/OAuthSuccess';
 import NotFound from './pages/NotFound';
+import { getStoredUser } from './utils/storage';
+import { isExecutiveRole } from './utils/roles';
 
 const ProtectedRoute = ({ children }) => {
   const token = localStorage.getItem('token');
   if (!token) {
     return <Navigate to="/login" replace />;
+  }
+  return children;
+};
+
+const MdRoute = ({ children }) => {
+  const token = localStorage.getItem('token');
+  if (!token) {
+    return <Navigate to="/login" replace />;
+  }
+  const user = getStoredUser();
+  if (!isExecutiveRole(user?.role)) {
+    return <Navigate to="/dashboard-type" replace />;
   }
   return children;
 };
@@ -43,8 +61,18 @@ function App() {
         <Route path="/oauth-success" element={<OAuthSuccess />} />
         <Route path="/forgot-password" element={<ForgotPassword />} />
         <Route path="/reset-password/:token" element={<ResetPassword />} />
+
+        {/* Workspace Selection & Organization */}
         <Route path="/dashboard-type" element={<ProtectedRoute><DashboardType /></ProtectedRoute>} />
         <Route path="/organization" element={<ProtectedRoute><Organization /></ProtectedRoute>} />
+
+        {/* MD Dashboard Routes (PPT Pages 3-6) */}
+        <Route path="/md" element={<MdRoute><MdDashboard /></MdRoute>} />
+        <Route path="/md/assign" element={<MdRoute><MdAssignTask /></MdRoute>} />
+        <Route path="/md/in-progress" element={<MdRoute><MdInProgress /></MdRoute>} />
+        <Route path="/md/completed" element={<MdRoute><MdCompleted /></MdRoute>} />
+
+        {/* Employee / Personal Workspace Routes */}
         <Route path="/dashboard" element={<ProtectedRoute><Dashboard /></ProtectedRoute>} />
         <Route path="/tasks" element={<ProtectedRoute><MyTasks /></ProtectedRoute>} />
         <Route path="/calendar" element={<ProtectedRoute><Calendar /></ProtectedRoute>} />

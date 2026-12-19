@@ -212,12 +212,12 @@ const DashboardType = () => {
                 variant={canAccessMd ? 'primary' : 'outline'}
                 fullWidth
                 disabled={!canAccessMd}
-                onClick={() => navigate('/organization')}
+                onClick={() => navigate('/md')}
                 className="mt-6 h-11"
               >
                 {canAccessMd ? (
                   <span className="inline-flex items-center gap-2">
-                    Open MD Workspace
+                    Open MD Dashboard
                     <ArrowRight className="h-4 w-4" />
                   </span>
                 ) : (

@@ -16,13 +16,14 @@ import {
   User,
   Building2,
   ArrowLeftRight,
+  Briefcase,
 } from 'lucide-react';
 import Logo from './Logo';
 import Button from './Button';
 import Input from './Input';
 import api, { clearAuthHeader } from '../services/api';
 import { clearSession } from '../utils/storage';
-import { getRoleLabel } from '../utils/roles';
+import { getRoleLabel, isExecutiveRole } from '../utils/roles';
 
 const SIDEBAR_LINKS = [
   { label: 'Overview', icon: LayoutDashboard, path: '/dashboard' },
@@ -142,6 +143,20 @@ const Layout = ({
         </div>
 
         <nav className="flex-1 space-y-1 px-3 py-4" aria-label="Sidebar navigation">
+          {isExecutiveRole(user?.role) && (
+            <button
+              type="button"
+              onClick={() => handleNavigation('/md')}
+              className={`mb-2 flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold transition-colors ${
+                location.pathname.startsWith('/md')
+                  ? 'bg-[#1d5335] text-white'
+                  : 'bg-[#1d5335]/10 text-[#1d5335] hover:bg-[#1d5335]/15'
+              }`}
+            >
+              <Briefcase className="h-[18px] w-[18px] shrink-0" />
+              MD Dashboard
+            </button>
+          )}
           {SIDEBAR_LINKS.map(({ label, icon: Icon, path }) => (
             <button
               key={label}
