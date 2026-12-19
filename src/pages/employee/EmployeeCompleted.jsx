@@ -1,0 +1,186 @@
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { ArrowLeft, AlertCircle, RefreshCw } from 'lucide-react';
+import Layout from '../../components/Layout';
+import Button from '../../components/Button';
+import PriorityBadge from '../../components/PriorityBadge';
+import AudioPlayer from '../../components/AudioPlayer';
+import EnterpriseDataTable from '../../components/EnterpriseDataTable';
+import api from '../../services/api';
+import { getStoredUser, setStoredUser } from '../../utils/storage';
+import {
+  formatDueDate,
+  getApiErrorMessage,
+  getExtraDaysTaken,
+  PRIORITY_OPTIONS,
+} from '../../utils/tasks';
+
+const EmployeeCompleted = () => {
+  const [user, setUser] = useState(getStoredUser);
+  const [tasks, setTasks] = useState([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [error, setError] = useState('');
+
+  const loadTasks = useCallback(async () => {
+    setIsLoading(true);
+    setError('');
+    try {
+      const [profileRes, tasksRes] = await Promise.allSettled([
+        api.get('/profile'),
+        api.get('/tasks/employee/completed'),
+      ]);
+      if (profileRes.status === 'fulfilled' && profileRes.value.data) {
+        setUser(profileRes.value.data);
+        setStoredUser(profileRes.value.data);
+      }
+      if (tasksRes.status === 'fulfilled' && Array.isArray(tasksRes.value.data)) {
+        setTasks(tasksRes.value.data);
+      } else if (tasksRes.status === 'rejected') {
+        throw tasksRes.reason;
+      }
+    } catch (err) {
+      setError(getApiErrorMessage(err, 'Unable to load completed tasks.'));
+    } finally {
+      setIsLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => loadTasks(), 0);
+    return () => window.clearTimeout(timer);
+  }, [loadTasks]);
+
+  const columns = useMemo(
+    () => [
+      {
+        key: 'dateGiven',
+        label: 'Date of Task Given',
+        filterPlaceholder: 'YYYY-MM-DD',
+        render: (row) => <span className="whitespace-nowrap">{formatDueDate(row.dateGiven || row.createdAt)}</span>,
+      },
+      {
+        key: 'title',
+        label: 'Task Details',
+        filterValue: (row) => `${row.title || ''} ${row.description || ''}`,
+        render: (row) => (
+          <div className="min-w-[180px] space-y-1">
+            <p className="font-semibold text-neutral-900">{row.title}</p>
+            {row.description && row.description !== row.title && (
+              <p className="text-[11px] text-neutral-500">{row.description}</p>
+            )}
+            <AudioPlayer audioUrl={row.audioUrl} />
+          </div>
+        ),
+      },
+      {
+        key: 'assignedByName',
+        label: 'Assigned By',
+        filterValue: (row) => row.assignedByName || '',
+        render: (row) => (
+          <span className="whitespace-nowrap font-medium text-neutral-900">
+            {row.assignedByName || 'MD / Admin'}
+          </span>
+        ),
+      },
+      {
+        key: 'priority',
+        label: 'Priority',
+        filterType: 'select',
+        filterOptions: PRIORITY_OPTIONS,
+        sortValue: (row) => ({ VERY_HIGH: 0, HIGH: 1, MEDIUM: 2, LOW: 3 }[row.priority] ?? 2),
+        render: (row) => <PriorityBadge priority={row.priority} />,
+      },
+      {
+        key: 'dueDate',
+        label: 'Due Date',
+        filterPlaceholder: 'YYYY-MM-DD',
+        render: (row) => <span className="whitespace-nowrap">{formatDueDate(row.dueDate)}</span>,
+      },
+      {
+        key: 'completedAt',
+        label: 'Date of Completion',
+        filterPlaceholder: 'YYYY-MM-DD',
+        render: (row) => (
+          <span className="whitespace-nowrap font-medium text-[#1d5335]">
+            {formatDueDate(row.completedAt)}
+          </span>
+        ),
+      },
+      {
+        key: 'extraDaysTaken',
+        label: 'Extra Days Taken',
+        sortValue: (row) => getExtraDaysTaken(row),
+        filterValue: (row) => {
+          const days = getExtraDaysTaken(row);
+          return days > 0 ? `${days} days late` : 'On time';
+        },
+        render: (row) => {
+          const days = getExtraDaysTaken(row);
+          return days > 0 ? (
+            <span className="inline-flex rounded-full bg-red-50 px-2 py-0.5 text-[11px] font-semibold text-red-700 whitespace-nowrap">
+              +{days} {days === 1 ? 'day' : 'days'}
+            </span>
+          ) : (
+            <span className="text-[11px] font-medium text-[#1d5335] whitespace-nowrap">On time</span>
+          );
+        },
+      },
+      {
+        key: 'reasonForDelay',
+        label: 'Reason for Delay',
+        filterPlaceholder: 'Search reason...',
+        render: (row) => (
+          <p className="max-w-[200px] text-[11px] text-neutral-600">
+            {row.reasonForDelay || <span className="text-neutral-400">—</span>}
+          </p>
+        ),
+      },
+    ],
+    []
+  );
+
+  return (
+    <Layout user={user}>
+      <div className="space-y-4 p-3 pb-20 sm:p-6 lg:pb-6">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <Link
+              to="/employee"
+              className="flex h-9 w-9 items-center justify-center rounded-xl border border-neutral-200 bg-white text-neutral-600 hover:bg-neutral-50"
+              aria-label="Back to Employee Dashboard"
+            >
+              <ArrowLeft className="h-4 w-4" />
+            </Link>
+            <div>
+              <h1 className="text-xl font-bold text-neutral-900 sm:text-2xl">Task Completed</h1>
+              <p className="text-xs text-neutral-500 sm:text-sm">
+                All tasks you have completed — latest completion date appears at the top.
+              </p>
+            </div>
+          </div>
+          <Button variant="outline" icon={RefreshCw} onClick={loadTasks} className="h-9 px-3 text-xs">
+            Refresh
+          </Button>
+        </div>
+
+        {error && (
+          <div role="alert" className="flex items-center gap-2 rounded-[14px] border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+            <AlertCircle className="h-4 w-4 shrink-0" />
+            <span>{error}</span>
+          </div>
+        )}
+
+        <EnterpriseDataTable
+          columns={columns}
+          data={tasks}
+          isLoading={isLoading}
+          defaultSortKey="completedAt"
+          defaultSortDir="desc"
+          emptyMessage="No completed tasks yet."
+        />
+      </div>
+    </Layout>
+  );
+};
+
+export default EmployeeCompleted;

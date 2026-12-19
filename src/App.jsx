@@ -9,6 +9,14 @@ import MdDashboard from './pages/md/MdDashboard';
 import MdAssignTask from './pages/md/MdAssignTask';
 import MdInProgress from './pages/md/MdInProgress';
 import MdCompleted from './pages/md/MdCompleted';
+import MdInformationGiven from './pages/md/MdInformationGiven';
+import MdInterDept from './pages/md/MdInterDept';
+import EmployeeDashboard from './pages/employee/EmployeeDashboard';
+import EmployeePendingTasks from './pages/employee/EmployeePendingTasks';
+import EmployeeAssignTask from './pages/employee/EmployeeAssignTask';
+import EmployeeTaskProgress from './pages/employee/EmployeeTaskProgress';
+import EmployeeJuniorsDashboard from './pages/employee/EmployeeJuniorsDashboard';
+import EmployeeCompleted from './pages/employee/EmployeeCompleted';
 import Dashboard from './pages/Dashboard';
 import MyTasks from './pages/MyTasks';
 import Calendar from './pages/Calendar';
@@ -66,13 +74,23 @@ function App() {
         <Route path="/dashboard-type" element={<ProtectedRoute><DashboardType /></ProtectedRoute>} />
         <Route path="/organization" element={<ProtectedRoute><Organization /></ProtectedRoute>} />
 
-        {/* MD Dashboard Routes (PPT Pages 3-6) */}
+        {/* MD Dashboard Routes */}
         <Route path="/md" element={<MdRoute><MdDashboard /></MdRoute>} />
         <Route path="/md/assign" element={<MdRoute><MdAssignTask /></MdRoute>} />
         <Route path="/md/in-progress" element={<MdRoute><MdInProgress /></MdRoute>} />
         <Route path="/md/completed" element={<MdRoute><MdCompleted /></MdRoute>} />
+        <Route path="/md/information" element={<MdRoute><MdInformationGiven /></MdRoute>} />
+        <Route path="/md/inter-dept" element={<MdRoute><MdInterDept /></MdRoute>} />
 
-        {/* Employee / Personal Workspace Routes */}
+        {/* Employee Dashboard Routes */}
+        <Route path="/employee" element={<ProtectedRoute><EmployeeDashboard /></ProtectedRoute>} />
+        <Route path="/employee/pending" element={<ProtectedRoute><EmployeePendingTasks /></ProtectedRoute>} />
+        <Route path="/employee/assign" element={<ProtectedRoute><EmployeeAssignTask /></ProtectedRoute>} />
+        <Route path="/employee/task-progress" element={<ProtectedRoute><EmployeeTaskProgress /></ProtectedRoute>} />
+        <Route path="/employee/juniors" element={<ProtectedRoute><EmployeeJuniorsDashboard /></ProtectedRoute>} />
+        <Route path="/employee/completed" element={<ProtectedRoute><EmployeeCompleted /></ProtectedRoute>} />
+
+        {/* Personal Workspace Routes */}
         <Route path="/dashboard" element={<ProtectedRoute><Dashboard /></ProtectedRoute>} />
         <Route path="/tasks" element={<ProtectedRoute><MyTasks /></ProtectedRoute>} />
         <Route path="/calendar" element={<ProtectedRoute><Calendar /></ProtectedRoute>} />

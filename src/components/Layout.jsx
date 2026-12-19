@@ -17,6 +17,8 @@ import {
   Building2,
   ArrowLeftRight,
   Briefcase,
+  Users,
+  ClipboardList,
 } from 'lucide-react';
 import Logo from './Logo';
 import Button from './Button';
@@ -32,6 +34,11 @@ const SIDEBAR_LINKS = [
   { label: 'Projects', icon: FolderKanban, path: '/projects' },
   { label: 'Organization', icon: Building2, path: '/organization' },
   { label: 'Reports', icon: BarChart3, path: '/reports' },
+];
+
+const EMPLOYEE_LINKS = [
+  { label: 'Employee Dashboard', icon: Users, path: '/employee' },
+  { label: 'Pending Tasks', icon: ClipboardList, path: '/employee/pending' },
 ];
 
 const MOBILE_NAV = [
@@ -142,7 +149,7 @@ const Layout = ({
           </button>
         </div>
 
-        <nav className="flex-1 space-y-1 px-3 py-4" aria-label="Sidebar navigation">
+        <nav className="flex-1 overflow-y-auto space-y-1 px-3 py-4" aria-label="Sidebar navigation">
           {isExecutiveRole(user?.role) && (
             <button
               type="button"
@@ -157,6 +164,45 @@ const Layout = ({
               MD Dashboard
             </button>
           )}
+
+          {/* Employee Dashboard shortcut */}
+          <button
+            type="button"
+            onClick={() => handleNavigation('/employee')}
+            className={`mb-2 flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold transition-colors ${
+              location.pathname.startsWith('/employee')
+                ? 'bg-blue-600 text-white'
+                : 'bg-blue-50 text-blue-700 hover:bg-blue-100'
+            }`}
+          >
+            <Users className="h-[18px] w-[18px] shrink-0" />
+            Employee Dashboard
+          </button>
+
+          {/* Employee sub-links when inside /employee */}
+          {location.pathname.startsWith('/employee') && (
+            <div className="mb-1 ml-2 space-y-0.5 border-l-2 border-blue-200 pl-3">
+              {EMPLOYEE_LINKS.map(({ label, icon: Icon, path }) => (
+                <button
+                  key={label}
+                  type="button"
+                  onClick={() => handleNavigation(path)}
+                  className={`flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-xs font-medium transition-colors ${
+                    isActivePath(path)
+                      ? 'bg-blue-100 text-blue-700'
+                      : 'text-neutral-600 hover:bg-neutral-50 hover:text-neutral-900'
+                  }`}
+                >
+                  <Icon className="h-4 w-4 shrink-0" />
+                  {label}
+                </button>
+              ))}
+            </div>
+          )}
+
+          <div className="my-2 border-t border-neutral-100" />
+          <p className="mb-1 px-3 text-[10px] font-semibold uppercase tracking-widest text-neutral-400">Personal</p>
+
           {SIDEBAR_LINKS.map(({ label, icon: Icon, path }) => (
             <button
               key={label}

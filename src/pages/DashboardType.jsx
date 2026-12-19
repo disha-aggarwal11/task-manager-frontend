@@ -257,7 +257,7 @@ const DashboardType = () => {
               <Button
                 variant="secondary"
                 fullWidth
-                onClick={() => navigate('/dashboard')}
+                onClick={() => navigate('/employee')}
                 className="mt-6 h-11 bg-blue-600 text-white hover:bg-blue-700 border-blue-600"
               >
                 <span className="inline-flex items-center gap-2">
