@@ -9,6 +9,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import java.time.LocalDate;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
@@ -39,4 +40,18 @@ public interface TaskRepository extends JpaRepository<TaskEntity, Long> {
 
     @Query("SELECT t FROM TaskEntity t WHERE t.user = :user AND t.completed = false AND t.dueDate IS NOT NULL ORDER BY t.dueDate ASC")
     List<TaskEntity> findByUserAndCompletedFalseAndDueDateIsNotNullOrderByDueDateAsc(@Param("user") UserEntity user);
+
+    // Enterprise workflow queries
+    List<TaskEntity> findByAssignedByIdOrderByDateGivenDescIdDesc(Long assignedById);
+
+    List<TaskEntity> findByAssignedByIdAndCompletedOrderByCompletedAtDescIdDesc(Long assignedById, boolean completed);
+
+    List<TaskEntity> findByInterDeptTrueAndCompletedOrderByCompletedAtDescIdDesc(boolean completed);
+
+    List<TaskEntity> findByInterDeptFalseAndCompletedOrderByCompletedAtDescIdDesc(boolean completed);
+
+    List<TaskEntity> findByInterDeptFalseAndAssignedByIsNotNullAndCompletedOrderByCompletedAtDescIdDesc(boolean completed);
+
+    @Query("SELECT t FROM TaskEntity t WHERE t.user.id IN :juniorIds AND (t.assignedBy IS NULL OR t.assignedBy.id <> :managerId) ORDER BY t.completedAt DESC NULLS LAST, t.dateGiven DESC, t.id DESC")
+    List<TaskEntity> findJuniorsTasksExcludingAssigner(@Param("juniorIds") Collection<Long> juniorIds, @Param("managerId") Long managerId);
 }

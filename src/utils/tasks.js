@@ -14,15 +14,35 @@ export const formatDueDate = (dueDate) => {
   });
 };
 
+export const PRIORITY_OPTIONS = [
+  { value: 'VERY_HIGH', label: 'Very High' },
+  { value: 'HIGH', label: 'High' },
+  { value: 'MEDIUM', label: 'Medium' },
+  { value: 'LOW', label: 'Low' },
+];
+
 export const isTaskCompleted = (task) =>
   Boolean(task?.completed) || task?.status === 'COMPLETED';
 
 export const getTaskPriority = (task) => {
-  const priority = task?.priority?.toUpperCase();
-  if (priority === 'HIGH' || priority === 'MEDIUM' || priority === 'LOW') {
-    return priority;
+  const raw = (task?.priority || 'MEDIUM').toUpperCase().replace(/\s+/g, '_').replace(/-/g, '_');
+  if (raw === 'VERY_HIGH' || raw === 'HIGH' || raw === 'MEDIUM' || raw === 'LOW') {
+    return raw;
   }
   return 'MEDIUM';
+};
+
+export const getPriorityLabel = (priority) => {
+  switch (getTaskPriority({ priority })) {
+    case 'VERY_HIGH':
+      return 'Very High';
+    case 'HIGH':
+      return 'High';
+    case 'LOW':
+      return 'Low';
+    default:
+      return 'Medium';
+  }
 };
 
 export const getTaskStatus = (task) =>
@@ -32,6 +52,28 @@ export const isDueToday = (dueDate) => Boolean(dueDate) && dueDate === getDateKe
 
 export const isOverdue = (task) =>
   !isTaskCompleted(task) && Boolean(task?.dueDate) && task.dueDate < getDateKey(new Date());
+
+export const getOverdueDays = (task) => {
+  if (typeof task?.overduePeriod === 'number' && task.overduePeriod > 0) {
+    return task.overduePeriod;
+  }
+  if (isTaskCompleted(task) || !task?.dueDate) return 0;
+  const due = new Date(`${task.dueDate}T00:00:00`);
+  const today = new Date(`${getDateKey(new Date())}T00:00:00`);
+  const diff = Math.round((today - due) / (1000 * 60 * 60 * 24));
+  return diff > 0 ? diff : 0;
+};
+
+export const getExtraDaysTaken = (task) => {
+  if (typeof task?.extraDaysTaken === 'number' && task.extraDaysTaken > 0) {
+    return task.extraDaysTaken;
+  }
+  if (!isTaskCompleted(task) || !task?.dueDate || !task?.completedAt) return 0;
+  const due = new Date(`${task.dueDate}T00:00:00`);
+  const done = new Date(`${task.completedAt}T00:00:00`);
+  const diff = Math.round((done - due) / (1000 * 60 * 60 * 24));
+  return diff > 0 ? diff : 0;
+};
 
 export const isDueWithinDays = (task, days = 3) => {
   if (isTaskCompleted(task) || !task?.dueDate) return false;
@@ -43,13 +85,15 @@ export const isDueWithinDays = (task, days = 3) => {
 };
 
 export const getPriorityBadgeClass = (priority) => {
-  switch ((priority || 'MEDIUM').toUpperCase()) {
+  switch (getTaskPriority({ priority })) {
+    case 'VERY_HIGH':
+      return 'bg-red-600 text-white border-red-600';
     case 'HIGH':
-      return 'bg-red-50 text-red-700 border-red-200';
+      return 'bg-orange-500 text-white border-orange-500';
     case 'LOW':
-      return 'bg-blue-50 text-blue-700 border-blue-200';
+      return 'bg-emerald-600 text-white border-emerald-600';
     default:
-      return 'bg-amber-50 text-amber-700 border-amber-200';
+      return 'bg-yellow-300 text-neutral-900 border-yellow-400';
   }
 };
 

@@ -1,5 +1,6 @@
 package com.disha.taskmanager.dto;
 
+import com.disha.taskmanager.entity.TaskEntity;
 import jakarta.validation.constraints.NotBlank;
 
 import java.time.LocalDate;
@@ -18,15 +19,38 @@ public record TaskRequest(
 
         String priority,
 
-        String status
+        String status,
+
+        LocalDate dateGiven,
+
+        Integer dueDays,
+
+        String progressDetails,
+
+        LocalDate completedAt,
+
+        String reasonForDelay,
+
+        String audioUrl
 
 ) {
     public TaskRequest(String title, String description, boolean completed) {
-        this(title, description, completed, null, "MEDIUM", null);
+        this(title, description, completed, null, "MEDIUM", null, null, null, null, null, null, null);
     }
 
     public TaskRequest(String title, String description, boolean completed, LocalDate dueDate) {
-        this(title, description, completed, dueDate, "MEDIUM", null);
+        this(title, description, completed, dueDate, "MEDIUM", null, null, null, null, null, null, null);
+    }
+
+    public TaskRequest(
+            String title,
+            String description,
+            Boolean completed,
+            LocalDate dueDate,
+            String priority,
+            String status
+    ) {
+        this(title, description, completed, dueDate, priority, status, null, null, null, null, null, null);
     }
 
     public boolean resolveCompleted(boolean defaultValue) {
@@ -43,10 +67,6 @@ public record TaskRequest(
         if (priority == null || priority.isBlank()) {
             return defaultValue;
         }
-        String normalized = priority.trim().toUpperCase();
-        if ("HIGH".equals(normalized) || "MEDIUM".equals(normalized) || "LOW".equals(normalized)) {
-            return normalized;
-        }
-        return defaultValue;
+        return TaskEntity.normalizePriority(priority);
     }
 }
