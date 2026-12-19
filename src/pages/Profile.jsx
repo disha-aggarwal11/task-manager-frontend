@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { User, Mail, Calendar, Settings, Save, X, ShieldCheck } from 'lucide-react';
+import { User, Mail, Calendar, Settings, Save, X, ShieldCheck, Building2, GitBranch } from 'lucide-react';
 import Layout from '../components/Layout';
 import Button from '../components/Button';
 import Input from '../components/Input';
@@ -7,6 +7,7 @@ import PasswordInput from '../components/PasswordInput';
 import api from '../services/api';
 import { getStoredUser, setStoredUser } from '../utils/storage';
 import { getApiErrorMessage } from '../utils/tasks';
+import { getRoleLabel } from '../utils/roles';
 
 const getInitials = (user) => {
   if (!user) return 'U';
@@ -114,10 +115,18 @@ const Profile = () => {
         localStorage.setItem('token', updated.accessToken);
       }
       const nextUser = {
+        ...user,
         id: updated.id,
         username: updated.username,
         email: updated.email,
         createdAt: updated.createdAt,
+        role: updated.role,
+        designation: updated.designation,
+        departmentId: updated.departmentId,
+        departmentName: updated.departmentName,
+        managerId: updated.managerId,
+        managerName: updated.managerName,
+        active: updated.active,
       };
       setUser(nextUser);
       setStoredUser(nextUser);
@@ -304,6 +313,36 @@ const Profile = () => {
                   <div className="min-w-0 flex-1">
                     <p className="text-xs font-medium text-neutral-500">Member Since</p>
                     <p className="mt-0.5 text-sm font-semibold text-neutral-900">{joinDate}</p>
+                  </div>
+                </div>
+
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <div className="flex items-start gap-3 rounded-lg border border-neutral-100 p-4">
+                    <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-amber-50">
+                      <Building2 className="h-5 w-5 text-amber-600" />
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <p className="text-xs font-medium text-neutral-500">Role &amp; Department</p>
+                      <p className="mt-0.5 text-sm font-semibold text-neutral-900">
+                        {getRoleLabel(user?.role)}
+                      </p>
+                      <p className="text-xs text-neutral-500">
+                        {user?.departmentName || 'No department assigned'}
+                        {user?.designation ? ` · ${user.designation}` : ''}
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="flex items-start gap-3 rounded-lg border border-neutral-100 p-4">
+                    <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-indigo-50">
+                      <GitBranch className="h-5 w-5 text-indigo-600" />
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <p className="text-xs font-medium text-neutral-500">Reports To</p>
+                      <p className="mt-0.5 text-sm font-semibold text-neutral-900">
+                        {user?.managerName || 'Top level / None'}
+                      </p>
+                    </div>
                   </div>
                 </div>
               </div>

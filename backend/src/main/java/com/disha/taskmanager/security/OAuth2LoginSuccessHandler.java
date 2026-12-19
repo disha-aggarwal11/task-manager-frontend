@@ -30,6 +30,9 @@ public class OAuth2LoginSuccessHandler extends SimpleUrlAuthenticationSuccessHan
     @Value("${app.frontend-url:http://localhost:5173}")
     private String frontendUrl;
 
+    @Value("${app.bootstrap-md-email:}")
+    private String bootstrapMdEmail;
+
     public OAuth2LoginSuccessHandler(
             UserRepository repository,
             PasswordEncoder passwordEncoder,
@@ -70,7 +73,11 @@ public class OAuth2LoginSuccessHandler extends SimpleUrlAuthenticationSuccessHan
                             )
                     );
 
-                    newUser.setRole(Role.USER);
+                    boolean isBootstrapMd = bootstrapMdEmail != null
+                            && !bootstrapMdEmail.isBlank()
+                            && bootstrapMdEmail.trim().equalsIgnoreCase(email);
+                    newUser.setRole(isBootstrapMd ? Role.MD : Role.EMPLOYEE);
+                    newUser.setActive(true);
 
                     return repository.save(newUser);
                 });

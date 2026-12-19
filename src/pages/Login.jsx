@@ -134,7 +134,7 @@ const Login = () => {
       if (data.user)
         localStorage.setItem("user", JSON.stringify(data.user));
 
-      navigate("/dashboard");
+      navigate("/dashboard-type");
     } catch (err) {
       if (err.response?.status === 401 || err.response?.status === 403) {
         setApiError("Invalid email or password.");

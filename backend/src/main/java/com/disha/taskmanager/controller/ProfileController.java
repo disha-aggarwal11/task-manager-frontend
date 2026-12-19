@@ -12,6 +12,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -38,19 +39,16 @@ public class ProfileController {
     }
 
     @GetMapping("/profile")
+    @Transactional(readOnly = true)
     public UserResponse profile(Authentication authentication) {
         UserEntity user = userRepository.findByEmail(authentication.getName())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found"));
 
-        return new UserResponse(
-                user.getId(),
-                user.getUsername(),
-                user.getEmail(),
-                user.getCreatedAt()
-        );
+        return UserResponse.from(user);
     }
 
     @PutMapping("/profile")
+    @Transactional
     public ProfileUpdateResponse updateProfile(
             @Valid @RequestBody UpdateProfileRequest request,
             Authentication authentication
@@ -73,16 +71,25 @@ public class ProfileController {
                 ? jwtService.generateAccessToken(savedUser)
                 : null;
 
+        UserResponse dto = UserResponse.from(savedUser);
         return new ProfileUpdateResponse(
-                savedUser.getId(),
-                savedUser.getUsername(),
-                savedUser.getEmail(),
-                savedUser.getCreatedAt(),
+                dto.id(),
+                dto.username(),
+                dto.email(),
+                dto.createdAt(),
+                dto.role(),
+                dto.designation(),
+                dto.departmentId(),
+                dto.departmentName(),
+                dto.managerId(),
+                dto.managerName(),
+                dto.active(),
                 newAccessToken
         );
     }
 
     @PutMapping("/profile/password")
+    @Transactional
     public ResponseEntity<Map<String, String>> changePassword(
             @Valid @RequestBody ChangePasswordRequest request,
             Authentication authentication

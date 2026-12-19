@@ -6,6 +6,7 @@ import com.disha.taskmanager.dto.UserResponse;
 import com.disha.taskmanager.entity.Role;
 import com.disha.taskmanager.entity.UserEntity;
 import com.disha.taskmanager.exception.InvalidCredentialsException;
+import com.disha.taskmanager.repository.DepartmentRepository;
 import com.disha.taskmanager.repository.UserRepository;
 import com.disha.taskmanager.security.JwtService;
 import org.junit.jupiter.api.Test;
@@ -30,6 +31,9 @@ class AuthServiceTest {
 
     @Mock
     private UserRepository repository;
+
+    @Mock
+    private DepartmentRepository departmentRepository;
 
     @Mock
     private PasswordEncoder passwordEncoder;
@@ -119,7 +123,7 @@ class AuthServiceTest {
         assertEquals("Kiara", capturedUser.getUsername());
         assertEquals("kiara@gmail.com", capturedUser.getEmail());
         assertEquals("encodedPassword", capturedUser.getPassword());
-        assertEquals(Role.USER, capturedUser.getRole());
+        assertEquals(Role.EMPLOYEE, capturedUser.getRole());
 
         // Verify returned response
         assertEquals(1L, response.id());

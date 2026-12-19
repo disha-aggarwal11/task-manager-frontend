@@ -7,6 +7,7 @@ import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpMethod;
 import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.web.SecurityFilterChain;
@@ -49,10 +50,16 @@ public class SecurityConfig {
                                 "/auth/**",
                                 "/login/**",
                                 "/oauth2/**",
+                                "/departments/public",
                                 "/v3/api-docs/**",
                                 "/swagger-ui/**",
                                 "/swagger-ui.html"
                         ).permitAll()
+                        .requestMatchers(HttpMethod.POST, "/departments/**").hasAnyRole("MD", "ADMIN")
+                        .requestMatchers(HttpMethod.PUT, "/departments/**").hasAnyRole("MD", "ADMIN")
+                        .requestMatchers(HttpMethod.DELETE, "/departments/**").hasAnyRole("MD", "ADMIN")
+                        .requestMatchers(HttpMethod.GET, "/org/employees").hasAnyRole("MD", "ADMIN")
+                        .requestMatchers(HttpMethod.PUT, "/org/employees/**").hasAnyRole("MD", "ADMIN")
                         .requestMatchers("/admin/**", "/users/**").hasRole("ADMIN")
                         .anyRequest().authenticated()
                 )

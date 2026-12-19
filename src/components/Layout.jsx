@@ -14,18 +14,22 @@ import {
   X,
   HelpCircle,
   User,
+  Building2,
+  ArrowLeftRight,
 } from 'lucide-react';
 import Logo from './Logo';
 import Button from './Button';
 import Input from './Input';
 import api, { clearAuthHeader } from '../services/api';
 import { clearSession } from '../utils/storage';
+import { getRoleLabel } from '../utils/roles';
 
 const SIDEBAR_LINKS = [
   { label: 'Overview', icon: LayoutDashboard, path: '/dashboard' },
   { label: 'My Tasks', icon: ListTodo, path: '/tasks' },
   { label: 'Calendar', icon: Calendar, path: '/calendar' },
   { label: 'Projects', icon: FolderKanban, path: '/projects' },
+  { label: 'Organization', icon: Building2, path: '/organization' },
   { label: 'Reports', icon: BarChart3, path: '/reports' },
 ];
 
@@ -156,6 +160,24 @@ const Layout = ({
         </nav>
 
         <div className="space-y-1 border-t border-neutral-100 px-3 py-4">
+          {user?.role && (
+            <div className="mb-2 rounded-xl bg-neutral-50 px-3 py-2">
+              <p className="truncate text-xs font-semibold text-neutral-900">
+                {user.username || user.email}
+              </p>
+              <p className="truncate text-[10px] font-medium text-[#1d5335]">
+                {getRoleLabel(user.role)}
+              </p>
+            </div>
+          )}
+          <button
+            type="button"
+            onClick={() => handleNavigation('/dashboard-type')}
+            className="flex w-full items-center gap-3 rounded-xl px-3 py-2 text-xs font-medium text-neutral-600 transition-colors hover:bg-neutral-50 hover:text-[#1d5335]"
+          >
+            <ArrowLeftRight className="h-4 w-4 shrink-0" />
+            Switch Dashboard
+          </button>
           <Button
             variant="primary"
             fullWidth

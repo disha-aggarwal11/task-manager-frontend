@@ -24,7 +24,7 @@ const OAuthSuccess = () => {
           })
         );
       }
-      navigate("/dashboard", { replace: true });
+      navigate("/dashboard-type", { replace: true });
     } else {
       navigate("/login?error=oauth_failed", { replace: true });
     }

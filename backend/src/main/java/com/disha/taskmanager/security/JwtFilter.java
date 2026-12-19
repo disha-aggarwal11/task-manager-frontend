@@ -77,7 +77,7 @@ public class JwtFilter extends OncePerRequestFilter {
                 UserEntity user = repository.findByEmail(email)
                         .orElse(null);
 
-                if (user != null && jwtService.isTokenValid(token, user)) {
+                if (user != null && user.isActiveAccount() && jwtService.isTokenValid(token, user)) {
 
                     UsernamePasswordAuthenticationToken authentication =
                             new UsernamePasswordAuthenticationToken(

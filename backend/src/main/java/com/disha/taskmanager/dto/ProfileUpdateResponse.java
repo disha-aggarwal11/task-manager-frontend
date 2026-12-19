@@ -7,5 +7,12 @@ public record ProfileUpdateResponse(
         String username,
         String email,
         LocalDateTime createdAt,
+        String role,
+        String designation,
+        Long departmentId,
+        String departmentName,
+        Long managerId,
+        String managerName,
+        boolean active,
         String accessToken
 ) {}

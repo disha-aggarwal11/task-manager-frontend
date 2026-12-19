@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { AlertCircle } from "lucide-react";
 import Logo from "../components/Logo";
@@ -151,13 +151,33 @@ const SignUp = () => {
     email: "",
     password: "",
     confirmPassword: "",
+    departmentId: "",
+    designation: "",
     terms: false,
   });
 
+  const [departments, setDepartments] = useState([]);
   const [errors, setErrors] = useState({});
   const [touched, setTouched] = useState({});
   const [apiError, setApiError] = useState("");
   const [isLoading, setIsLoading] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    api
+      .get("/departments/public")
+      .then((res) => {
+        if (active && Array.isArray(res.data)) {
+          setDepartments(res.data);
+        }
+      })
+      .catch(() => {
+        // Optional dropdown — silently ignore if departments are not loaded yet.
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const showError = (field) => (touched[field] || errors[field]) && errors[field];
 
@@ -229,10 +249,12 @@ const SignUp = () => {
 
     try {
       const res = await api.post("/auth/signup", {
-  username: formData.name.trim(),
-  email: formData.email.trim(),
-  password: formData.password,
-});
+        username: formData.name.trim(),
+        email: formData.email.trim(),
+        password: formData.password,
+        departmentId: formData.departmentId ? Number(formData.departmentId) : null,
+        designation: formData.designation.trim() || null,
+      });
 
       const data = res.data;
       const token = data.accessToken || data.token || data.jwt;
@@ -245,7 +267,7 @@ const SignUp = () => {
       if (token) {
         localStorage.setItem("token", token);
         if (data.user) localStorage.setItem("user", JSON.stringify(data.user));
-        navigate("/dashboard");
+        navigate("/dashboard-type");
       } else {
         navigate("/login");
       }
@@ -367,6 +389,44 @@ const SignUp = () => {
                 disabled={isLoading}
                 required
               />
+
+              <div className="grid gap-3 sm:grid-cols-2">
+                {departments.length > 0 && (
+                  <div className="flex w-full flex-col text-left">
+                    <label
+                      htmlFor="departmentId"
+                      className="mb-2 block select-none text-sm font-medium text-neutral-700"
+                    >
+                      Department
+                    </label>
+                    <select
+                      id="departmentId"
+                      name="departmentId"
+                      value={formData.departmentId}
+                      onChange={handleChange}
+                      disabled={isLoading}
+                      className="h-12 w-full rounded-[10px] border border-neutral-200 bg-white px-3 text-sm text-neutral-900 transition-[border-color,box-shadow] duration-200 hover:border-neutral-300 focus:border-[#1d5335] focus:outline-none focus:ring-4 focus:ring-[#1d5335]/10 disabled:cursor-not-allowed disabled:opacity-50"
+                    >
+                      <option value="">Select department</option>
+                      {departments.map((dept) => (
+                        <option key={dept.id} value={String(dept.id)}>
+                          {dept.name}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                )}
+
+                <Input
+                  label="Designation"
+                  name="designation"
+                  type="text"
+                  value={formData.designation}
+                  onChange={handleChange}
+                  placeholder="e.g., Executive"
+                  disabled={isLoading}
+                />
+              </div>
 
               <div className="space-y-1.5">
                 <label className="flex cursor-pointer select-none items-start gap-3 py-0.5">

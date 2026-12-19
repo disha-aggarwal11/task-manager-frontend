@@ -15,6 +15,14 @@ public record SignupRequest(
 
         @NotBlank(message = "Password is required")
         @Size(min = 6, message = "Password must be at least 6 characters")
-        String password
+        String password,
 
-) {}
+        Long departmentId,
+
+        String designation
+
+) {
+    public SignupRequest(String username, String email, String password) {
+        this(username, email, password, null, null);
+    }
+}
