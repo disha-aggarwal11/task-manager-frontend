@@ -5,7 +5,7 @@ import Logo from "../components/Logo";
 import Input from "../components/Input";
 import PasswordInput from "../components/PasswordInput";
 import Button from "../components/Button";
-import api from "../services/api";
+import api, { clearAuthHeader } from "../services/api";
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -236,6 +236,11 @@ const SignUp = () => {
 
       const data = res.data;
       const token = data.accessToken || data.token || data.jwt;
+
+      clearAuthHeader();
+      localStorage.removeItem("token");
+      localStorage.removeItem("user");
+      localStorage.removeItem("readNotifications");
 
       if (token) {
         localStorage.setItem("token", token);

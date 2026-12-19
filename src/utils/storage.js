@@ -19,6 +19,7 @@ export const setStoredUser = (user) => {
 export const clearSession = () => {
   localStorage.removeItem('token');
   localStorage.removeItem('user');
+  localStorage.removeItem('readNotifications');
 };
 
 export const getReadNotifications = () => {

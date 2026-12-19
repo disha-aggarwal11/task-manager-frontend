@@ -18,7 +18,7 @@ import {
 import Logo from './Logo';
 import Button from './Button';
 import Input from './Input';
-import api from '../services/api';
+import api, { clearAuthHeader } from '../services/api';
 import { clearSession } from '../utils/storage';
 
 const SIDEBAR_LINKS = [
@@ -73,6 +73,7 @@ const Layout = ({
       // Clear local session even if the refresh-token cookie has already expired.
     }
 
+    clearAuthHeader();
     clearSession();
     navigate('/login');
   };

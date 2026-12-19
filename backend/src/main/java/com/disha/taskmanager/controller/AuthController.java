@@ -36,9 +36,12 @@ public class AuthController {
     }
     @PostMapping("/signup")
     public ResponseEntity<UserResponse> signup(
-            @Valid @RequestBody SignupRequest request) {
+            @Valid @RequestBody SignupRequest request,
+            HttpServletResponse response) {
 
-        return ResponseEntity.ok(authService.signup(request));
+        UserResponse created = authService.signup(request);
+        CookieUtil.clearRefreshTokenCookie(response);
+        return ResponseEntity.ok(created);
     }
 
     @PostMapping("/login")

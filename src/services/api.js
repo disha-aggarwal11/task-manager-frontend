@@ -11,6 +11,12 @@ const api = axios.create({
   timeout: 10000,
 });
 
+const clearAuthHeader = () => {
+  delete api.defaults.headers.common.Authorization;
+};
+
+export { clearAuthHeader };
+
 // Interceptor to attach Authorization header if token exists
 api.interceptors.request.use(
   (config) => {
@@ -30,6 +36,8 @@ api.interceptors.request.use(
 
     if (token && !isPublicRoute) {
       config.headers.Authorization = `Bearer ${token}`;
+    } else if (config.headers) {
+      delete config.headers.Authorization;
     }
 
     return config;
@@ -91,7 +99,6 @@ api.interceptors.response.use(
           if (response.data?.user) {
             localStorage.setItem("user", JSON.stringify(response.data.user));
           }
-          api.defaults.headers.common.Authorization = `Bearer ${newToken}`;
           originalRequest.headers.Authorization = `Bearer ${newToken}`;
 
           processQueue(null, newToken);
@@ -99,8 +106,10 @@ api.interceptors.response.use(
         }
       } catch (refreshError) {
         processQueue(refreshError, null);
+        clearAuthHeader();
         localStorage.removeItem("token");
         localStorage.removeItem("user");
+        localStorage.removeItem("readNotifications");
         if (window.location.pathname !== "/login" && window.location.pathname !== "/signup") {
           window.location.href = "/login";
         }

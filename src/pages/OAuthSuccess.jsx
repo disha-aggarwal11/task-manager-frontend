@@ -1,5 +1,6 @@
 import { useEffect } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
+import { clearAuthHeader } from "../services/api";
 
 const OAuthSuccess = () => {
   const navigate = useNavigate();
@@ -11,6 +12,8 @@ const OAuthSuccess = () => {
     const name = searchParams.get("name");
 
     if (token) {
+      clearAuthHeader();
+      localStorage.removeItem("readNotifications");
       localStorage.setItem("token", token);
       if (email) {
         localStorage.setItem(
