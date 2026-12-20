@@ -149,6 +149,12 @@ const Dashboard = () => {
   }, []);
 
   useEffect(() => {
+    if (!taskActionSuccess) return;
+    const t = window.setTimeout(() => setTaskActionSuccess(''), 3000);
+    return () => window.clearTimeout(t);
+  }, [taskActionSuccess]);
+
+  useEffect(() => {
     const loadTimer = window.setTimeout(() => {
       loadDashboard();
     }, 0);
@@ -293,7 +299,7 @@ const Dashboard = () => {
       case 'Completed':
         return task.completed;
       case 'High Priority':
-        return task.priority === 'HIGH';
+        return task.priority === 'HIGH' || task.priority === 'VERY_HIGH';
       case 'Due Today':
         return isDueToday(task.dueDate);
       default:

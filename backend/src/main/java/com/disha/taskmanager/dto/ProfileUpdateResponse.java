@@ -14,5 +14,8 @@ public record ProfileUpdateResponse(
         Long managerId,
         String managerName,
         boolean active,
+        Long organisationId,
+        String organisationName,
+        String joinCode,
         String accessToken
 ) {}

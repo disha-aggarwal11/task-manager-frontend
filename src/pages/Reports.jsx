@@ -98,7 +98,7 @@ const Reports = () => {
 
   const getPriorityBreakdown = () => {
     const activeTasks = tasks.filter((task) => !isTaskCompleted(task));
-    const high = activeTasks.filter((task) => getTaskPriority(task) === 'HIGH').length;
+    const high = activeTasks.filter((task) => getTaskPriority(task) === 'HIGH' || getTaskPriority(task) === 'VERY_HIGH').length;
     const medium = activeTasks.filter((task) => getTaskPriority(task) === 'MEDIUM').length;
     const low = activeTasks.filter((task) => getTaskPriority(task) === 'LOW').length;
     return { high, medium, low, total: high + medium + low };

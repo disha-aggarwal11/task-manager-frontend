@@ -43,6 +43,7 @@ const MdRoute = ({ children }) => {
   if (!token) {
     return <Navigate to="/login" replace />;
   }
+  // Read role from stored user (refreshed on every login/signup/profile-load)
   const user = getStoredUser();
   if (!isExecutiveRole(user?.role)) {
     return <Navigate to="/dashboard-type" replace />;

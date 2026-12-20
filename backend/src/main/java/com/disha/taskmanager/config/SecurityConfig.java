@@ -44,9 +44,13 @@ public class SecurityConfig {
     @Order(1)
     public SecurityFilterChain apiSecurityFilterChain(HttpSecurity http) throws Exception {
         http
-            .securityMatcher("/auth/**", "/tasks/**", "/org/**", "/departments/**",
-                             "/dashboard/**", "/profile/**", "/information/**",
-                             "/files/**", "/admin/**", "/users/**", "/orders/**")
+            .securityMatcher(
+                "/auth/**", "/tasks/**", "/org/**", "/departments/**",
+                "/dashboard", "/dashboard/**",
+                "/profile", "/profile/**",
+                "/information/**",
+                "/files/**", "/admin/**", "/users/**", "/orders/**"
+            )
             .csrf(csrf -> csrf.disable())
             .cors(Customizer.withDefaults())
             .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))

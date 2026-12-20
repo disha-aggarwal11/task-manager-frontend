@@ -84,6 +84,9 @@ public class ProfileController {
                 dto.managerId(),
                 dto.managerName(),
                 dto.active(),
+                dto.organisationId(),
+                dto.organisationName(),
+                dto.joinCode(),
                 newAccessToken
         );
     }
