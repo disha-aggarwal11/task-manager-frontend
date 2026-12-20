@@ -32,42 +32,41 @@ public interface TaskRepository extends JpaRepository<TaskEntity, Long> {
 
     List<TaskEntity> findTop5ByUserOrderByIdDesc(UserEntity user);
 
+    @Query("SELECT t FROM TaskEntity t WHERE t.user = :user AND t.completed = false AND t.dueDate IS NOT NULL ORDER BY t.dueDate ASC")
+    List<TaskEntity> findByUserAndCompletedFalseAndDueDateIsNotNullOrderByDueDateAsc(@Param("user") UserEntity user);
+
+    // ── Enterprise workflow — org-scoped ──────────────────────────────────────
+
+    @Query("SELECT t FROM TaskEntity t WHERE t.assignedBy.id = :assignedById AND t.user.organisation.id = :orgId ORDER BY t.dateGiven DESC, t.id DESC")
+    List<TaskEntity> findByAssignedByIdAndOrgId(@Param("assignedById") Long assignedById, @Param("orgId") Long orgId);
+
+    @Query("SELECT t FROM TaskEntity t WHERE t.user.organisation.id = :orgId AND t.interDept = true AND t.completed = :completed ORDER BY t.completedAt DESC NULLS LAST, t.id DESC")
+    List<TaskEntity> findInterDeptByOrgId(@Param("orgId") Long orgId, @Param("completed") boolean completed);
+
+    @Query("SELECT t FROM TaskEntity t WHERE t.user.organisation.id = :orgId AND t.interDept = false AND t.assignedBy IS NOT NULL AND t.completed = :completed ORDER BY t.completedAt DESC NULLS LAST, t.id DESC")
+    List<TaskEntity> findMdAssignedByOrgId(@Param("orgId") Long orgId, @Param("completed") boolean completed);
+
+    @Query("""
+        SELECT t FROM TaskEntity t
+        WHERE t.user.id IN :juniorIds
+          AND (t.assignedBy IS NULL OR t.assignedBy.id <> :managerId)
+        ORDER BY t.completedAt DESC NULLS LAST, t.dateGiven DESC, t.id DESC
+        """)
+    List<TaskEntity> findJuniorsTasksExcludingAssigner(
+            @Param("juniorIds") Collection<Long> juniorIds,
+            @Param("managerId") Long managerId);
+
+    // ── Employee dashboard: tasks assigned TO current user ───────────────────
+
+    List<TaskEntity> findByAssignedToIdAndCompletedFalseOrderByDueDateAscIdAsc(Long assignedToId);
+
+    List<TaskEntity> findByAssignedToIdAndCompletedTrueOrderByCompletedAtDescIdDesc(Long assignedToId);
+
+    // ── Legacy flat queries (kept for personal task CRUD) ────────────────────
+
     long countByCompleted(boolean completed);
 
     long countByCompletedFalseAndDueDateBefore(LocalDate date);
 
     List<TaskEntity> findTop5ByOrderByIdDesc();
-
-    @Query("SELECT t FROM TaskEntity t WHERE t.user = :user AND t.completed = false AND t.dueDate IS NOT NULL ORDER BY t.dueDate ASC")
-    List<TaskEntity> findByUserAndCompletedFalseAndDueDateIsNotNullOrderByDueDateAsc(@Param("user") UserEntity user);
-
-    // ── Enterprise workflow queries ────────────────────────────────────────────
-
-    List<TaskEntity> findByAssignedByIdOrderByDateGivenDescIdDesc(Long assignedById);
-
-    List<TaskEntity> findByAssignedByIdAndCompletedOrderByCompletedAtDescIdDesc(Long assignedById, boolean completed);
-
-    List<TaskEntity> findByInterDeptTrueAndCompletedOrderByCompletedAtDescIdDesc(boolean completed);
-
-    List<TaskEntity> findByInterDeptFalseAndCompletedOrderByCompletedAtDescIdDesc(boolean completed);
-
-    List<TaskEntity> findByInterDeptFalseAndAssignedByIsNotNullAndCompletedOrderByCompletedAtDescIdDesc(boolean completed);
-
-    @Query("""
-            SELECT t FROM TaskEntity t
-            WHERE t.user.id IN :juniorIds
-              AND (t.assignedBy IS NULL OR t.assignedBy.id <> :managerId)
-            ORDER BY t.completedAt DESC NULLS LAST, t.dateGiven DESC, t.id DESC
-            """)
-    List<TaskEntity> findJuniorsTasksExcludingAssigner(
-            @Param("juniorIds") Collection<Long> juniorIds,
-            @Param("managerId") Long managerId);
-
-    // ── Employee dashboard: tasks assigned TO the current user ────────────────
-
-    /** Pending tasks received by this employee — ordered by nearest due date first */
-    List<TaskEntity> findByAssignedToIdAndCompletedFalseOrderByDueDateAscIdAsc(Long assignedToId);
-
-    /** Completed tasks received by this employee — most recently completed first */
-    List<TaskEntity> findByAssignedToIdAndCompletedTrueOrderByCompletedAtDescIdDesc(Long assignedToId);
 }

@@ -8,6 +8,8 @@ import {
   Briefcase,
   CheckCircle2,
   LogOut,
+  Copy,
+  Check,
 } from 'lucide-react';
 import Logo from '../components/Logo';
 import Button from '../components/Button';
@@ -20,18 +22,21 @@ const DashboardType = () => {
   const navigate = useNavigate();
   const [user, setUser] = useState(getStoredUser);
   const [orgSummary, setOrgSummary] = useState(null);
+  const [myOrg, setMyOrg] = useState(null);
   const [isLoading, setIsLoading] = useState(true);
   const [isClaimingMd, setIsClaimingMd] = useState(false);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
+  const [copied, setCopied] = useState(false);
 
   useEffect(() => {
     let active = true;
     const loadData = async () => {
       try {
-        const [profileRes, summaryRes] = await Promise.allSettled([
+        const [profileRes, summaryRes, orgRes] = await Promise.allSettled([
           api.get('/profile'),
           api.get('/org/summary'),
+          api.get('/org/my-org'),
         ]);
         if (!active) return;
         if (profileRes.status === 'fulfilled' && profileRes.value.data) {
@@ -40,6 +45,9 @@ const DashboardType = () => {
         }
         if (summaryRes.status === 'fulfilled' && summaryRes.value.data) {
           setOrgSummary(summaryRes.value.data);
+        }
+        if (orgRes.status === 'fulfilled' && orgRes.value.data) {
+          setMyOrg(orgRes.value.data);
         }
       } finally {
         if (active) setIsLoading(false);
@@ -284,6 +292,35 @@ const DashboardType = () => {
                   <p className="text-xs text-neutral-500">{stat.label}</p>
                 </div>
               ))}
+            </div>
+          )}
+
+          {/* Join Code Banner — shown so MD can share it with employees */}
+          {myOrg?.joinCode && (
+            <div className="mt-6 rounded-[20px] border border-[#1d5335]/25 bg-[#1d5335]/5 p-5">
+              <p className="text-xs font-semibold uppercase tracking-wide text-[#1d5335]">
+                Your Organisation — {myOrg.name}
+              </p>
+              <p className="mt-1 text-xs text-neutral-600">
+                Share this <strong>join code</strong> with your employees so they can register under your company:
+              </p>
+              <div className="mt-3 flex flex-wrap items-center gap-3">
+                <span className="rounded-xl border-2 border-[#1d5335]/30 bg-white px-5 py-2.5 font-mono text-xl font-bold tracking-widest text-[#1d5335]">
+                  {myOrg.joinCode}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    navigator.clipboard.writeText(myOrg.joinCode);
+                    setCopied(true);
+                    setTimeout(() => setCopied(false), 2000);
+                  }}
+                  className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-[#1d5335]/30 bg-white px-3 text-xs font-medium text-[#1d5335] transition-colors hover:bg-[#1d5335]/10"
+                >
+                  {copied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
+                  {copied ? 'Copied!' : 'Copy'}
+                </button>
+              </div>
             </div>
           )}
         </main>

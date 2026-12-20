@@ -40,16 +40,13 @@ public class InformationService {
     @Transactional
     public List<InformationResponse> broadcast(BroadcastInformationRequest request, String senderEmail) {
         UserEntity sender = getUser(senderEmail);
-
-        // Any authenticated user can broadcast information (not just MD)
-        // — the frontend restricts UI to MD, but the API allows all roles
-        //   so supervisors can also send information to their teams.
+        if (sender.getOrganisation() == null)
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "Your account is not linked to any organisation.");
+        Long orgId = sender.getOrganisation().getId();
 
         List<UserEntity> recipients = resolveRecipients(
-                request.targetType(),
-                request.departmentId(),
-                request.employeeIds()
-        );
+                request.targetType(), request.departmentId(), request.employeeIds(), orgId);
 
         if (recipients.isEmpty()) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "No active recipients found for the given selection.");
@@ -99,39 +96,37 @@ public class InformationService {
                 .toList();
     }
 
-    // ── Recipient resolution ──────────────────────────────────────────────────
-
-    private List<UserEntity> resolveRecipients(String targetType, Long departmentId, List<Long> employeeIds) {
+    private List<UserEntity> resolveRecipients(String targetType, Long departmentId,
+                                               List<Long> employeeIds, Long orgId) {
         String type = targetType != null ? targetType.trim().toUpperCase() : "EMPLOYEES";
         Map<Long, UserEntity> unique = new LinkedHashMap<>();
 
         switch (type) {
-            case "ALL" -> userRepository.findAllByOrderByUsernameAsc().stream()
-                    .filter(UserEntity::isActiveAccount)
+            case "ALL" -> userRepository.findByOrganisationIdAndActiveIsTrueOrderByUsernameAsc(orgId)
                     .forEach(u -> unique.put(u.getId(), u));
 
             case "DEPARTMENT" -> {
-                if (departmentId == null) {
-                    throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Department selection is required.");
-                }
-                userRepository.findByDepartmentIdOrderByUsernameAsc(departmentId).stream()
-                        .filter(UserEntity::isActiveAccount)
+                if (departmentId == null)
+                    throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                            "Department selection is required.");
+                userRepository.findByOrganisationIdAndDepartmentIdOrderByUsernameAsc(orgId, departmentId)
+                        .stream().filter(UserEntity::isActiveAccount)
                         .forEach(u -> unique.put(u.getId(), u));
             }
 
             case "EMPLOYEES" -> {
-                if (employeeIds == null || employeeIds.isEmpty()) {
-                    throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Please select at least one employee.");
-                }
+                if (employeeIds == null || employeeIds.isEmpty())
+                    throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                            "Please select at least one employee.");
                 for (UserEntity u : userRepository.findAllById(employeeIds)) {
-                    if (u.isActiveAccount()) {
+                    if (u.isActiveAccount() && u.getOrganisation() != null
+                            && u.getOrganisation().getId().equals(orgId))
                         unique.put(u.getId(), u);
-                    }
                 }
             }
 
-            default -> throw new ResponseStatusException(
-                    HttpStatus.BAD_REQUEST, "Invalid targetType. Use ALL, DEPARTMENT, or EMPLOYEES.");
+            default -> throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "Invalid targetType. Use ALL, DEPARTMENT, or EMPLOYEES.");
         }
 
         return new ArrayList<>(unique.values());

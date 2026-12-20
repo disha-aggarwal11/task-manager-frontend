@@ -14,13 +14,15 @@ public interface UserRepository extends JpaRepository<UserEntity, Long> {
 
     Optional<UserEntity> findByEmailIgnoreCase(String email);
 
-    List<UserEntity> findAllByOrderByUsernameAsc();
+    // ── Org-scoped queries (used everywhere after multi-tenancy) ─────────────
 
-    List<UserEntity> findByDepartmentIdOrderByUsernameAsc(Long departmentId);
+    /** All active users in an org, sorted by username — used by /org/my-team */
+    List<UserEntity> findByOrganisationIdAndActiveIsTrueOrderByUsernameAsc(Long organisationId);
 
-    List<UserEntity> findByManagerIdOrderByUsernameAsc(Long managerId);
+    /** All users in an org regardless of active flag — used by MD employee list */
+    List<UserEntity> findByOrganisationIdOrderByUsernameAsc(Long organisationId);
 
-    long countByDepartmentId(Long departmentId);
+    /** Users in a specific dept within an org */
+    List<UserEntity> findByOrganisationIdAndDepartmentIdOrderByUsernameAsc(Long organisationId, Long departmentId);
 
-    long countByRoleIn(Collection<Role> roles);
-}
+    /** Direct reports of a manager */

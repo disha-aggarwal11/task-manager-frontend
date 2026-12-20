@@ -8,6 +8,18 @@ import java.util.Optional;
 
 public interface DepartmentRepository extends JpaRepository<Department, Long> {
 
+    // ── Org-scoped ───────────────────────────────────────────────────────────
+
+    List<Department> findByOrganisationIdOrderByNameAsc(Long organisationId);
+
+    Optional<Department> findByOrganisationIdAndNameIgnoreCase(Long organisationId, String name);
+
+    boolean existsByOrganisationIdAndNameIgnoreCase(Long organisationId, String name);
+
+    boolean existsByOrganisationIdAndCodeIgnoreCase(Long organisationId, String code);
+
+    // ── Legacy (kept so existing callers compile; routes to same DB table) ───
+
     Optional<Department> findByNameIgnoreCase(String name);
 
     boolean existsByNameIgnoreCase(String name);

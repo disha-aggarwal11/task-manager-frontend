@@ -1,5 +1,6 @@
 package com.disha.taskmanager.entity;
 
+import com.disha.taskmanager.entity.Organisation;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import jakarta.persistence.*;
@@ -17,7 +18,8 @@ import java.util.List;
                 @Index(name = "idx_email", columnList = "email"),
                 @Index(name = "idx_users_department", columnList = "department_id"),
                 @Index(name = "idx_users_manager", columnList = "manager_id"),
-                @Index(name = "idx_users_role", columnList = "role")
+                @Index(name = "idx_users_role", columnList = "role"),
+                @Index(name = "idx_users_org", columnList = "organisation_id")
         }
 )
 public class UserEntity {
@@ -60,6 +62,11 @@ public class UserEntity {
 
     @Column(name = "active")
     private Boolean active = true;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "organisation_id")
+    @JsonIgnore
+    private Organisation organisation;
 
     @Column(name = "created_at", updatable = false)
     private LocalDateTime createdAt;
@@ -175,5 +182,13 @@ public class UserEntity {
 
     public void setCreatedAt(LocalDateTime createdAt) {
         this.createdAt = createdAt;
+    }
+
+    public Organisation getOrganisation() {
+        return organisation;
+    }
+
+    public void setOrganisation(Organisation organisation) {
+        this.organisation = organisation;
     }
 }
