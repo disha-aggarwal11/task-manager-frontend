@@ -30,6 +30,7 @@ public record TaskResponse(
         Long assignedById,
         String assignedByName,
         String assignedByRole,
+        String assignedByDepartment,
         Long assignedToId,
         String assignedToName,
         String assignedToDepartment
@@ -54,7 +55,7 @@ public record TaskResponse(
         this(
                 id, title, description, completed, dueDate, priority, status,
                 null, null, null, null, null, null, null, false, 0, null,
-                0L, 0L, null, null, null, null, null, null
+                0L, 0L, null, null, null, null, null, null, null
         );
     }
 
@@ -76,6 +77,11 @@ public record TaskResponse(
 
         UserEntity assignedBy = task.getAssignedBy();
         UserEntity assignedTo = task.getAssignedTo() != null ? task.getAssignedTo() : task.getUser();
+
+        String assignedByDept = null;
+        if (assignedBy != null && assignedBy.getDepartment() != null) {
+            assignedByDept = assignedBy.getDepartment().getName();
+        }
 
         String assignedToDept = null;
         if (assignedTo != null && assignedTo.getDepartment() != null) {
@@ -105,6 +111,7 @@ public record TaskResponse(
                 assignedBy != null ? assignedBy.getId() : null,
                 assignedBy != null ? assignedBy.getUsername() : null,
                 assignedBy != null && assignedBy.getRole() != null ? assignedBy.getRole().name() : null,
+                assignedByDept,
                 assignedTo != null ? assignedTo.getId() : null,
                 assignedTo != null ? assignedTo.getUsername() : null,
                 assignedToDept

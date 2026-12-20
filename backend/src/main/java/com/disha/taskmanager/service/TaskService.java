@@ -49,6 +49,8 @@ public class TaskService {
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found"));
     }
 
+    // ── Personal tasks (self-created) ─────────────────────────────────────────
+
     @Transactional
     public TaskResponse createTask(TaskRequest request, String userEmail) {
         UserEntity user = getUser(userEmail);
@@ -77,8 +79,7 @@ public class TaskService {
         task.setUser(user);
         task.setAssignedTo(user);
 
-        TaskEntity savedTask = repository.save(task);
-        return TaskResponse.from(savedTask);
+        return TaskResponse.from(repository.save(task));
     }
 
     @Transactional(readOnly = true)
@@ -139,8 +140,7 @@ public class TaskService {
             existingTask.setCompletedAt(null);
         }
 
-        TaskEntity updatedTask = repository.save(existingTask);
-        return TaskResponse.from(updatedTask);
+        return TaskResponse.from(repository.save(existingTask));
     }
 
     @Transactional
@@ -174,18 +174,10 @@ public class TaskService {
                 .map(TaskResponse::from)
                 .toList();
 
-        return new DashboardResponse(
-                totalTasks,
-                completedTasks,
-                pendingTasks,
-                overdueTasks,
-                upcomingTasks
-        );
+        return new DashboardResponse(totalTasks, completedTasks, pendingTasks, overdueTasks, upcomingTasks);
     }
 
-    // =====================================================
-    // Enterprise Task Assignment & Workflow (PPT Specs)
-    // =====================================================
+    // ── Enterprise Task Assignment ─────────────────────────────────────────────
 
     @Transactional
     public List<TaskResponse> assignTasks(AssignTaskRequest request, String assignerEmail) {
@@ -266,18 +258,20 @@ public class TaskService {
                     }
                 }
             }
-            default -> throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid targetType. Use ALL, DEPARTMENT, or EMPLOYEES.");
+            default -> throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST, "Invalid targetType. Use ALL, DEPARTMENT, or EMPLOYEES.");
         }
 
         return new ArrayList<>(unique.values());
     }
+
+    // ── Progress / Complete / Remind ──────────────────────────────────────────
 
     @Transactional
     public TaskResponse updateProgress(Long id, UpdateProgressRequest request, String userEmail) {
         UserEntity user = getUser(userEmail);
         TaskEntity task = repository.findByIdAndUser(id, user)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Task not found."));
-
         task.setProgressDetails(request.progressDetails().trim());
         return TaskResponse.from(repository.save(task));
     }
@@ -299,9 +293,7 @@ public class TaskService {
 
         if (isDelayed && reason.isEmpty()) {
             throw new ResponseStatusException(
-                    HttpStatus.BAD_REQUEST,
-                    "Reason for delay is mandatory for overdue tasks."
-            );
+                    HttpStatus.BAD_REQUEST, "Reason for delay is mandatory for overdue tasks.");
         }
 
         task.setCompleted(true);
@@ -350,6 +342,8 @@ public class TaskService {
                 .toList();
     }
 
+    // ── MD / Supervisor views ─────────────────────────────────────────────────
+
     @Transactional(readOnly = true)
     public List<TaskResponse> getTasksGivenByMe(String userEmail) {
         UserEntity user = getUser(userEmail);
@@ -383,8 +377,8 @@ public class TaskService {
         if (user.getRole() == null || !user.getRole().isExecutive()) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "MD or Admin role required.");
         }
-
-        return repository.findByInterDeptFalseAndAssignedByIsNotNullAndCompletedOrderByCompletedAtDescIdDesc(completed)
+        return repository
+                .findByInterDeptFalseAndAssignedByIsNotNullAndCompletedOrderByCompletedAtDescIdDesc(completed)
                 .stream()
                 .map(TaskResponse::from)
                 .toList();
@@ -396,10 +390,54 @@ public class TaskService {
         if (user.getRole() == null || !user.getRole().isExecutive()) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "MD or Admin role required.");
         }
-
         return repository.findByInterDeptTrueAndCompletedOrderByCompletedAtDescIdDesc(completed)
                 .stream()
                 .map(TaskResponse::from)
                 .toList();
+    }
+
+    // ── Employee Dashboard endpoints ──────────────────────────────────────────
+
+    /** Pending tasks assigned TO the current employee, nearest due date first. */
+    @Transactional(readOnly = true)
+    public List<TaskResponse> getMyPendingAssignedTasks(String userEmail) {
+        UserEntity user = getUser(userEmail);
+        return repository
+                .findByAssignedToIdAndCompletedFalseOrderByDueDateAscIdAsc(user.getId())
+                .stream()
+                .map(TaskResponse::from)
+                .toList();
+    }
+
+    /** Completed tasks assigned TO the current employee, most recently completed first. */
+    @Transactional(readOnly = true)
+    public List<TaskResponse> getMyCompletedAssignedTasks(String userEmail) {
+        UserEntity user = getUser(userEmail);
+        return repository
+                .findByAssignedToIdAndCompletedTrueOrderByCompletedAtDescIdDesc(user.getId())
+                .stream()
+                .map(TaskResponse::from)
+                .toList();
+    }
+
+    /**
+     * Acknowledge a reminder: the assignee confirms they have seen the reminder.
+     * We record acknowledgement by updating the task's lastRemindedAt to null
+     * (clears the "unread reminder" indicator) and return the current task state.
+     */
+    @Transactional
+    public TaskResponse acknowledgeReminder(Long taskId, String userEmail) {
+        UserEntity user = getUser(userEmail);
+        TaskEntity task = repository.findById(taskId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Task not found."));
+
+        UserEntity assignee = task.getAssignedTo() != null ? task.getAssignedTo() : task.getUser();
+        if (assignee == null || !assignee.getId().equals(user.getId())) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Only the task assignee can acknowledge a reminder.");
+        }
+
+        // Clear the pending-reminder indicator so the assigner's dashboard shows "acknowledged"
+        task.setLastRemindedAt(null);
+        return TaskResponse.from(repository.save(task));
     }
 }

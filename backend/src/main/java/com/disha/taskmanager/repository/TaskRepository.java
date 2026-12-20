@@ -41,7 +41,8 @@ public interface TaskRepository extends JpaRepository<TaskEntity, Long> {
     @Query("SELECT t FROM TaskEntity t WHERE t.user = :user AND t.completed = false AND t.dueDate IS NOT NULL ORDER BY t.dueDate ASC")
     List<TaskEntity> findByUserAndCompletedFalseAndDueDateIsNotNullOrderByDueDateAsc(@Param("user") UserEntity user);
 
-    // Enterprise workflow queries
+    // ── Enterprise workflow queries ────────────────────────────────────────────
+
     List<TaskEntity> findByAssignedByIdOrderByDateGivenDescIdDesc(Long assignedById);
 
     List<TaskEntity> findByAssignedByIdAndCompletedOrderByCompletedAtDescIdDesc(Long assignedById, boolean completed);
@@ -52,6 +53,21 @@ public interface TaskRepository extends JpaRepository<TaskEntity, Long> {
 
     List<TaskEntity> findByInterDeptFalseAndAssignedByIsNotNullAndCompletedOrderByCompletedAtDescIdDesc(boolean completed);
 
-    @Query("SELECT t FROM TaskEntity t WHERE t.user.id IN :juniorIds AND (t.assignedBy IS NULL OR t.assignedBy.id <> :managerId) ORDER BY t.completedAt DESC NULLS LAST, t.dateGiven DESC, t.id DESC")
-    List<TaskEntity> findJuniorsTasksExcludingAssigner(@Param("juniorIds") Collection<Long> juniorIds, @Param("managerId") Long managerId);
+    @Query("""
+            SELECT t FROM TaskEntity t
+            WHERE t.user.id IN :juniorIds
+              AND (t.assignedBy IS NULL OR t.assignedBy.id <> :managerId)
+            ORDER BY t.completedAt DESC NULLS LAST, t.dateGiven DESC, t.id DESC
+            """)
+    List<TaskEntity> findJuniorsTasksExcludingAssigner(
+            @Param("juniorIds") Collection<Long> juniorIds,
+            @Param("managerId") Long managerId);
+
+    // ── Employee dashboard: tasks assigned TO the current user ────────────────
+
+    /** Pending tasks received by this employee — ordered by nearest due date first */
+    List<TaskEntity> findByAssignedToIdAndCompletedFalseOrderByDueDateAscIdAsc(Long assignedToId);
+
+    /** Completed tasks received by this employee — most recently completed first */
+    List<TaskEntity> findByAssignedToIdAndCompletedTrueOrderByCompletedAtDescIdDesc(Long assignedToId);
 }

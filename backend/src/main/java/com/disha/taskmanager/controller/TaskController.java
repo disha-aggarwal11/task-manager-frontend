@@ -20,6 +20,8 @@ public class TaskController {
         this.service = service;
     }
 
+    // ── Personal task CRUD ────────────────────────────────────────────────────
+
     @PostMapping
     public TaskResponse createTask(
             @Valid @RequestBody TaskRequest request,
@@ -27,45 +29,9 @@ public class TaskController {
         return service.createTask(request, requireEmail(authentication));
     }
 
-    @PostMapping("/assign")
-    public List<TaskResponse> assignTasks(
-            @Valid @RequestBody AssignTaskRequest request,
-            Authentication authentication) {
-        return service.assignTasks(request, requireEmail(authentication));
-    }
-
     @GetMapping("/all")
     public List<TaskResponse> getAllTasks(Authentication authentication) {
         return service.getAllTasks(requireEmail(authentication));
-    }
-
-    @GetMapping("/given-by-me")
-    public List<TaskResponse> getTasksGivenByMe(Authentication authentication) {
-        return service.getTasksGivenByMe(requireEmail(authentication));
-    }
-
-    @GetMapping("/juniors")
-    public List<TaskResponse> getJuniorsTasks(Authentication authentication) {
-        return service.getJuniorsTasks(requireEmail(authentication));
-    }
-
-    @GetMapping("/md/assigned")
-    public List<TaskResponse> getMdAssignedTasks(
-            @RequestParam(defaultValue = "false") boolean completed,
-            Authentication authentication) {
-        return service.getMdAssignedTasks(completed, requireEmail(authentication));
-    }
-
-    @GetMapping("/md/inter-dept")
-    public List<TaskResponse> getInterDeptTasks(
-            @RequestParam(defaultValue = "false") boolean completed,
-            Authentication authentication) {
-        return service.getInterDeptTasks(completed, requireEmail(authentication));
-    }
-
-    @GetMapping("/reminders/me")
-    public List<ReminderResponse> getMyReminders(Authentication authentication) {
-        return service.getMyReminders(requireEmail(authentication));
     }
 
     @GetMapping("/{id}")
@@ -88,6 +54,22 @@ public class TaskController {
             Authentication authentication) {
         return service.updateTask(id, request, requireEmail(authentication));
     }
+
+    @DeleteMapping("/{id}")
+    public void deleteTask(@PathVariable Long id, Authentication authentication) {
+        service.delete(id, requireEmail(authentication));
+    }
+
+    @GetMapping
+    public Page<TaskResponse> getTasks(
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "5") int size,
+            @RequestParam(defaultValue = "id") String sortBy,
+            Authentication authentication) {
+        return service.getTasks(page, size, sortBy, requireEmail(authentication));
+    }
+
+    // ── Progress / Complete / Remind ──────────────────────────────────────────
 
     @PatchMapping("/{id}/progress")
     public TaskResponse updateProgress(
@@ -114,19 +96,81 @@ public class TaskController {
         return service.sendReminder(id, requireEmail(authentication), message);
     }
 
-    @DeleteMapping("/{id}")
-    public void deleteTask(@PathVariable Long id, Authentication authentication) {
-        service.delete(id, requireEmail(authentication));
+    /** Employee acknowledges they have seen a reminder sent to them. */
+    @PostMapping("/{id}/acknowledge")
+    public TaskResponse acknowledgeReminder(
+            @PathVariable Long id,
+            Authentication authentication) {
+        return service.acknowledgeReminder(id, requireEmail(authentication));
     }
 
-    @GetMapping
-    public Page<TaskResponse> getTasks(
-            @RequestParam(defaultValue = "0") int page,
-            @RequestParam(defaultValue = "5") int size,
-            @RequestParam(defaultValue = "id") String sortBy,
-            Authentication authentication) {
-        return service.getTasks(page, size, sortBy, requireEmail(authentication));
+    @GetMapping("/reminders/me")
+    public List<ReminderResponse> getMyReminders(Authentication authentication) {
+        return service.getMyReminders(requireEmail(authentication));
     }
+
+    // ── Enterprise assignment ─────────────────────────────────────────────────
+
+    @PostMapping("/assign")
+    public List<TaskResponse> assignTasks(
+            @Valid @RequestBody AssignTaskRequest request,
+            Authentication authentication) {
+        return service.assignTasks(request, requireEmail(authentication));
+    }
+
+    // ── MD / Supervisor views ─────────────────────────────────────────────────
+
+    @GetMapping("/given-by-me")
+    public List<TaskResponse> getTasksGivenByMe(Authentication authentication) {
+        return service.getTasksGivenByMe(requireEmail(authentication));
+    }
+
+    @GetMapping("/juniors")
+    public List<TaskResponse> getJuniorsTasks(Authentication authentication) {
+        return service.getJuniorsTasks(requireEmail(authentication));
+    }
+
+    @GetMapping("/md/assigned")
+    public List<TaskResponse> getMdAssignedTasks(
+            @RequestParam(defaultValue = "false") boolean completed,
+            Authentication authentication) {
+        return service.getMdAssignedTasks(completed, requireEmail(authentication));
+    }
+
+    @GetMapping("/md/inter-dept")
+    public List<TaskResponse> getInterDeptTasks(
+            @RequestParam(defaultValue = "false") boolean completed,
+            Authentication authentication) {
+        return service.getInterDeptTasks(completed, requireEmail(authentication));
+    }
+
+    // ── Employee Dashboard endpoints ──────────────────────────────────────────
+
+    /** Pending tasks assigned to the current employee (nearest due date first). */
+    @GetMapping("/employee/pending")
+    public List<TaskResponse> getEmployeePendingTasks(Authentication authentication) {
+        return service.getMyPendingAssignedTasks(requireEmail(authentication));
+    }
+
+    /** Completed tasks received by the current employee (most recently completed first). */
+    @GetMapping("/employee/completed")
+    public List<TaskResponse> getEmployeeCompletedTasks(Authentication authentication) {
+        return service.getMyCompletedAssignedTasks(requireEmail(authentication));
+    }
+
+    /** Tasks the current employee assigned to others — alias for /given-by-me. */
+    @GetMapping("/employee/assigned-by-me")
+    public List<TaskResponse> getEmployeeTasksAssignedByMe(Authentication authentication) {
+        return service.getTasksGivenByMe(requireEmail(authentication));
+    }
+
+    /** Juniors' tasks — alias for /juniors. */
+    @GetMapping("/employee/juniors")
+    public List<TaskResponse> getEmployeeJuniorsTasks(Authentication authentication) {
+        return service.getJuniorsTasks(requireEmail(authentication));
+    }
+
+    // ── Helper ────────────────────────────────────────────────────────────────
 
     private String requireEmail(Authentication authentication) {
         if (authentication == null || authentication.getName() == null) {
