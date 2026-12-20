@@ -25,7 +25,6 @@ import Reports from './pages/Reports';
 import Notifications from './pages/Notifications';
 import Profile from './pages/Profile';
 import HelpCenter from './pages/HelpCenter';
-import UpgradePlan from './pages/UpgradePlan';
 import OAuthSuccess from './pages/OAuthSuccess';
 import NotFound from './pages/NotFound';
 import { getStoredUser } from './utils/storage';
@@ -99,7 +98,6 @@ function App() {
         <Route path="/notifications" element={<ProtectedRoute><Notifications /></ProtectedRoute>} />
         <Route path="/profile" element={<ProtectedRoute><Profile /></ProtectedRoute>} />
         <Route path="/help" element={<ProtectedRoute><HelpCenter /></ProtectedRoute>} />
-        <Route path="/upgrade" element={<ProtectedRoute><UpgradePlan /></ProtectedRoute>} />
         <Route path="*" element={<NotFound />} />
       </Routes>
     </BrowserRouter>

@@ -229,6 +229,9 @@ const Layout = ({
               <p className="truncate text-[10px] font-medium text-[#1d5335]">
                 {getRoleLabel(user.role)}
               </p>
+              {user.organisationName && (
+                <p className="truncate text-[10px] text-neutral-400">{user.organisationName}</p>
+              )}
             </div>
           )}
           <button
@@ -239,14 +242,6 @@ const Layout = ({
             <ArrowLeftRight className="h-4 w-4 shrink-0" />
             Switch Dashboard
           </button>
-          <Button
-            variant="primary"
-            fullWidth
-            onClick={() => handleNavigation('/upgrade')}
-            className="mb-2 h-10 text-xs"
-          >
-            Upgrade Plan
-          </Button>
           <button
             type="button"
             onClick={() => handleNavigation('/help')}

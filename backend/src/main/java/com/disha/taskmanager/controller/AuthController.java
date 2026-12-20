@@ -38,14 +38,11 @@ public class AuthController {
     public ResponseEntity<LoginResponse> signup(
             @Valid @RequestBody SignupRequest request,
             HttpServletResponse response) {
-
-        UserResponse created = authService.signup(request);
-        // Auto-login: generate token so frontend can navigate directly to the right dashboard
-        LoginResponse loginResponse = authService.signupAndLogin(request, created);
+        // signup() now creates the user + org + JWT in a single transaction
+        LoginResponse loginResponse = authService.signup(request);
         CookieUtil.addRefreshTokenCookie(response, loginResponse.refreshToken(), false);
         return ResponseEntity.ok(
-                new LoginResponse(loginResponse.accessToken(), null, loginResponse.user())
-        );
+                new LoginResponse(loginResponse.accessToken(), null, loginResponse.user()));
     }
 
     @PostMapping("/login")

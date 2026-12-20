@@ -1,19 +1,9 @@
 package com.disha.taskmanager.service;
 
-import com.disha.taskmanager.dto.LoginRequest;
-import com.disha.taskmanager.dto.LoginResponse;
-import com.disha.taskmanager.dto.RefreshTokenRequest;
-import com.disha.taskmanager.dto.SignupRequest;
-import com.disha.taskmanager.dto.UserResponse;
-import com.disha.taskmanager.entity.Department;
-import com.disha.taskmanager.entity.Organisation;
-import com.disha.taskmanager.entity.RefreshToken;
-import com.disha.taskmanager.entity.Role;
-import com.disha.taskmanager.entity.UserEntity;
+import com.disha.taskmanager.dto.*;
+import com.disha.taskmanager.entity.*;
 import com.disha.taskmanager.exception.InvalidCredentialsException;
-import com.disha.taskmanager.repository.DepartmentRepository;
-import com.disha.taskmanager.repository.OrganisationRepository;
-import com.disha.taskmanager.repository.UserRepository;
+import com.disha.taskmanager.repository.*;
 import com.disha.taskmanager.security.JwtService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -29,7 +19,7 @@ import java.util.Random;
 @Service
 public class AuthService {
 
-    private static final Logger logger = LoggerFactory.getLogger(AuthService.class);
+    private static final Logger log = LoggerFactory.getLogger(AuthService.class);
 
     private final UserRepository userRepository;
     private final DepartmentRepository departmentRepository;
@@ -38,14 +28,12 @@ public class AuthService {
     private final JwtService jwtService;
     private final RefreshTokenService refreshTokenService;
 
-    public AuthService(
-            UserRepository userRepository,
-            DepartmentRepository departmentRepository,
-            OrganisationRepository organisationRepository,
-            PasswordEncoder passwordEncoder,
-            JwtService jwtService,
-            RefreshTokenService refreshTokenService
-    ) {
+    public AuthService(UserRepository userRepository,
+                       DepartmentRepository departmentRepository,
+                       OrganisationRepository organisationRepository,
+                       PasswordEncoder passwordEncoder,
+                       JwtService jwtService,
+                       RefreshTokenService refreshTokenService) {
         this.userRepository = userRepository;
         this.departmentRepository = departmentRepository;
         this.organisationRepository = organisationRepository;
@@ -54,171 +42,173 @@ public class AuthService {
         this.refreshTokenService = refreshTokenService;
     }
 
-    @Transactional
-    public UserResponse signup(SignupRequest request) {
-        String normalizedEmail = request.email().trim().toLowerCase();
+    // ── Signup — single transaction, returns JWT immediately ─────────────────
 
-        if (userRepository.findByEmail(normalizedEmail).isPresent()) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "An account with this email already exists.");
+    @Transactional
+    public LoginResponse signup(SignupRequest request) {
+        String email = request.email().trim().toLowerCase();
+
+        if (userRepository.findByEmail(email).isPresent()) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "An account with this email already exists.");
         }
 
         boolean wantsMd = "MD".equalsIgnoreCase(request.role());
-
-        Organisation organisation;
-
-        if (wantsMd) {
-            // ── MD path: create a brand new organisation ──────────────────────
-            if (request.orgName() == null || request.orgName().isBlank()) {
-                throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
-                        "Organisation name is required when signing up as MD.");
-            }
-            String joinCode = generateUniqueJoinCode(request.orgName());
-            organisation = organisationRepository.save(
-                    new Organisation(request.orgName().trim(), joinCode));
-
-        } else {
-            // ── Employee path: join an existing org by code ───────────────────
-            if (request.orgCode() == null || request.orgCode().isBlank()) {
-                throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
-                        "Organisation join code is required. Ask your MD for the code.");
-            }
-            organisation = organisationRepository
-                    .findByJoinCodeIgnoreCase(request.orgCode().trim())
-                    .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND,
-                            "No organisation found with that join code. Please check with your MD."));
-        }
+        Organisation org = resolveOrganisation(request, wantsMd);
 
         UserEntity user = new UserEntity();
         user.setUsername(request.username().trim());
-        user.setEmail(normalizedEmail);
+        user.setEmail(email);
         user.setPassword(passwordEncoder.encode(request.password()));
         user.setActive(true);
-        user.setOrganisation(organisation);
+        user.setOrganisation(org);
 
-        if (request.designation() != null && !request.designation().isBlank()) {
+        if (request.designation() != null && !request.designation().isBlank())
             user.setDesignation(request.designation().trim());
-        }
 
-        if (request.departmentId() != null) {
-            Department department = departmentRepository.findById(request.departmentId())
-                    .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND,
-                            "Selected department not found."));
-            // Verify dept belongs to same org
-            if (department.getOrganisation() == null ||
-                    !department.getOrganisation().getId().equals(organisation.getId())) {
-                throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
-                        "Selected department does not belong to your organisation.");
-            }
-            user.setDepartment(department);
-        }
-
-        // Role assignment
+        // Role assignment: MD only if org has no MD yet
         if (wantsMd) {
-            // Check if org already has an MD (edge case: two MDs signing up simultaneously)
-            long existingMds = userRepository.countByOrganisationIdAndRoleIn(
-                    organisation.getId(), List.of(Role.MD, Role.ADMIN));
-            user.setRole(existingMds > 0 ? Role.EMPLOYEE : Role.MD);
+            long existing = userRepository.countByOrganisationIdAndRoleIn(
+                    org.getId(), List.of(Role.MD, Role.ADMIN));
+            user.setRole(existing > 0 ? Role.EMPLOYEE : Role.MD);
         } else {
             user.setRole(Role.EMPLOYEE);
         }
 
-        return UserResponse.from(userRepository.save(user));
+        UserEntity saved = userRepository.save(user);
+        log.info("Signup success: {} as {} in org '{}'",
+                saved.getEmail(), saved.getRole(), org.getName());
+
+        // Return JWT in the same transaction — no second lookup needed
+        return buildLoginResponse(saved);
     }
 
-    /** Sign up and immediately return a LoginResponse so the caller gets a JWT. */
+    // ── Login ─────────────────────────────────────────────────────────────────
+
     @Transactional
-    public LoginResponse signupAndLogin(SignupRequest request, UserResponse created) {
-        UserEntity user = userRepository.findByEmail(created.email())
-                .orElseThrow(() -> new RuntimeException("User not found after signup"));
-        return loginWithUser(user);
-    }
-
     public LoginResponse login(LoginRequest request) {
-        String normalizedEmail = request.email() != null
-                ? request.email().trim().toLowerCase() : "";
-        logger.info("Login request received for email: {}", normalizedEmail);
+        String email = request.email() != null ? request.email().trim().toLowerCase() : "";
+        log.info("Login attempt: {}", email);
 
-        UserEntity user = userRepository.findByEmail(normalizedEmail)
-                .orElseThrow(() -> new InvalidCredentialsException("Invalid email or password"));
+        UserEntity user = userRepository.findByEmail(email)
+                .orElseThrow(() -> new InvalidCredentialsException("Invalid email or password."));
 
-        if (!user.isActiveAccount()) {
+        if (!user.isActiveAccount())
             throw new InvalidCredentialsException(
-                    "This account has been deactivated. Contact your MD or Administrator.");
+                    "This account has been deactivated. Contact your administrator.");
+
+        if (!passwordEncoder.matches(request.password(), user.getPassword()))
+            throw new InvalidCredentialsException("Invalid email or password.");
+
+        // Auto-heal: if account has no org (created before multi-tenancy), give it one
+        if (user.getOrganisation() == null) {
+            Organisation personal = createPersonalOrg(user.getUsername());
+            user.setOrganisation(personal);
+            if (user.getRole() == null) user.setRole(Role.EMPLOYEE);
+            user = userRepository.save(user);
+            log.info("Auto-created org '{}' for legacy user {}", personal.getName(), email);
         }
 
-        if (!passwordEncoder.matches(request.password(), user.getPassword())) {
-            throw new InvalidCredentialsException("Invalid email or password");
-        }
-
-        String accessToken = jwtService.generateToken(user);
         boolean rememberMe = request.rememberMe() != null && request.rememberMe();
-        RefreshToken refreshToken = refreshTokenService.createRefreshToken(user, rememberMe);
-
-        return new LoginResponse(accessToken, refreshToken.getToken(), UserResponse.from(user));
+        return buildLoginResponse(user, rememberMe);
     }
 
+    // ── Token refresh ─────────────────────────────────────────────────────────
+
+    @Transactional
     public LoginResponse refreshToken(RefreshTokenRequest request) {
-        RefreshToken refreshToken = refreshTokenService
-                .findByToken(request.refreshToken())
-                .orElseThrow(() -> new RuntimeException("Refresh Token not found"));
+        RefreshToken rt = refreshTokenService.findByToken(request.refreshToken())
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED,
+                        "Session expired. Please log in again."));
 
-        refreshTokenService.verifyExpiration(refreshToken);
+        refreshTokenService.verifyExpiration(rt);
 
-        UserEntity user = refreshToken.getUser();
+        UserEntity user = rt.getUser();
         if (!user.isActiveAccount()) {
             refreshTokenService.deleteByUser(user);
-            throw new InvalidCredentialsException("This account has been deactivated.");
+            throw new InvalidCredentialsException("Account deactivated.");
         }
 
         return new LoginResponse(
                 jwtService.generateAccessToken(user),
-                refreshToken.getToken(),
-                UserResponse.from(user)
-        );
+                rt.getToken(),
+                UserResponse.from(user));
     }
+
+    // ── Logout ────────────────────────────────────────────────────────────────
 
     public void logout(String refreshToken) {
-        RefreshToken token = refreshTokenService.findByToken(refreshToken)
-                .orElseThrow(() -> new RuntimeException("Token not found"));
-        refreshTokenService.deleteByUser(token.getUser());
-    }
-
-    public LoginResponse loginWithUser(UserEntity user) {
-        String accessToken = jwtService.generateAccessToken(user);
-        RefreshToken refreshToken = refreshTokenService.createRefreshToken(user);
-        return new LoginResponse(accessToken, refreshToken.getToken(), UserResponse.from(user));
+        refreshTokenService.findByToken(refreshToken)
+                .ifPresent(rt -> refreshTokenService.deleteByUser(rt.getUser()));
     }
 
     // ── Helpers ───────────────────────────────────────────────────────────────
 
-    /**
-     * Generates a short, human-readable join code like "ACME-4F2K".
-     * Uses first 4 letters of the org name + 4 random alphanumeric chars.
-     * Retries up to 10 times to avoid collisions.
-     */
-    private String generateUniqueJoinCode(String orgName) {
-        String prefix = orgName.trim().toUpperCase()
-                .replaceAll("[^A-Z0-9]", "");
-        prefix = prefix.length() >= 4 ? prefix.substring(0, 4) : prefix;
+    public LoginResponse loginWithUser(UserEntity user) {
+        return buildLoginResponse(user);
+    }
 
+    private LoginResponse buildLoginResponse(UserEntity user) {
+        return buildLoginResponse(user, false);
+    }
+
+    private LoginResponse buildLoginResponse(UserEntity user, boolean rememberMe) {
+        String accessToken = jwtService.generateAccessToken(user);
+        RefreshToken rt = refreshTokenService.createRefreshToken(user, rememberMe);
+        return new LoginResponse(accessToken, rt.getToken(), UserResponse.from(user));
+    }
+
+    /**
+     * Resolves or creates the Organisation for a new user.
+     *
+     * - MD + orgName  → creates a new org
+     * - Employee + orgCode → joins existing org by code
+     * - Employee + no code  → creates a personal org named after the user
+     *   (useful for people using the app solo / for personal task management)
+     */
+    private Organisation resolveOrganisation(SignupRequest request, boolean wantsMd) {
+        if (wantsMd) {
+            String name = (request.orgName() != null && !request.orgName().isBlank())
+                    ? request.orgName().trim()
+                    : request.username().trim() + "'s Company";
+            String code = generateUniqueJoinCode(name);
+            return organisationRepository.save(new Organisation(name, code));
+        }
+
+        // Employee with a join code — join existing org
+        if (request.orgCode() != null && !request.orgCode().isBlank()) {
+            return organisationRepository
+                    .findByJoinCodeIgnoreCase(request.orgCode().trim())
+                    .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND,
+                            "No company found with that join code. Please check the code and try again."));
+        }
+
+        // Employee with no code — create personal workspace
+        String name = request.username().trim() + "'s Workspace";
+        String code = generateUniqueJoinCode(name);
+        return organisationRepository.save(new Organisation(name, code));
+    }
+
+    private Organisation createPersonalOrg(String username) {
+        String name = username + "'s Workspace";
+        String code = generateUniqueJoinCode(name);
+        return organisationRepository.save(new Organisation(name, code));
+    }
+
+    private String generateUniqueJoinCode(String orgName) {
+        String prefix = orgName.trim().toUpperCase().replaceAll("[^A-Z0-9]", "");
+        prefix = prefix.length() >= 4 ? prefix.substring(0, 4) : (prefix.isEmpty() ? "WORK" : prefix);
         String chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
         Random rng = new Random();
-
-        for (int attempt = 0; attempt < 10; attempt++) {
+        for (int i = 0; i < 20; i++) {
             StringBuilder sb = new StringBuilder(prefix).append("-");
-            for (int i = 0; i < 4; i++) {
-                sb.append(chars.charAt(rng.nextInt(chars.length())));
-            }
+            for (int j = 0; j < 4; j++) sb.append(chars.charAt(rng.nextInt(chars.length())));
             String code = sb.toString();
-            if (!organisationRepository.existsByJoinCodeIgnoreCase(code)) {
-                return code;
-            }
+            if (!organisationRepository.existsByJoinCodeIgnoreCase(code)) return code;
         }
-        // Fallback: 8 fully random chars
+        // Ultimate fallback: 8 random chars
         StringBuilder sb = new StringBuilder();
-        for (int i = 0; i < 8; i++) {
-            sb.append(chars.charAt(rng.nextInt(chars.length())));
-        }
+        for (int i = 0; i < 8; i++) sb.append(chars.charAt(rng.nextInt(chars.length())));
         return sb.toString();
     }
 }
