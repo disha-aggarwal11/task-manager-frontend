@@ -164,33 +164,29 @@ const Login = () => {
         aria-hidden="true"
       />
 
-      <main className="relative z-10 flex flex-1 flex-col items-center justify-center px-4 py-8 sm:px-6 sm:py-10">
-        <div className="w-full max-w-[430px]">
-          <header className="mb-5 flex justify-center overflow-visible sm:mb-6">
+      <main className="relative z-10 flex flex-1 flex-col items-center justify-center px-4 py-4 sm:px-6">
+        <div className="w-full max-w-[400px]">
+          <header className="mb-3 flex justify-center overflow-visible">
             <Logo size="sm" layout="horizontal" showSubtitle={false} />
           </header>
 
-          <div className="rounded-[20px] border border-neutral-200/80 bg-white p-6 shadow-[0_8px_40px_-12px_rgba(0,0,0,0.12),0_2px_6px_-2px_rgba(0,0,0,0.04)] sm:p-8">
-            <div className="mb-6 space-y-1 text-center">
-              <h1 className="text-2xl font-semibold tracking-tight text-neutral-900">
-                Welcome back
-              </h1>
-              <p className="text-sm text-neutral-500">
-                Sign in to your account to continue
-              </p>
+          <div className="rounded-2xl border border-neutral-200/80 bg-white px-5 py-5 shadow-sm sm:px-7 sm:py-6">
+            <div className="mb-4 space-y-0.5 text-center">
+              <h1 className="text-lg font-semibold tracking-tight text-neutral-900">Welcome back</h1>
+              <p className="text-xs text-neutral-500">Sign in to your account to continue</p>
             </div>
 
             {apiError && (
               <div
                 role="alert"
-                className="mb-5 flex items-start gap-2.5 rounded-[10px] border border-red-200 bg-red-50 px-3.5 py-2.5 text-sm text-red-700"
+                className="mb-3 flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700"
               >
-                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-500" aria-hidden="true" />
+                <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-red-500" aria-hidden="true" />
                 <p className="leading-snug">{apiError}</p>
               </div>
             )}
 
-            <form onSubmit={handleSubmit} className="space-y-4" noValidate>
+            <form onSubmit={handleSubmit} className="space-y-3" noValidate>
               <Input
                 label="Email"
                 name="email"
@@ -255,7 +251,7 @@ const Login = () => {
                 </span>
               </label>
 
-              <div className="space-y-3 pt-1">
+              <div className="space-y-2 pt-1">
                 <Button
                   type="submit"
                   fullWidth
@@ -289,7 +285,7 @@ const Login = () => {
               </div>
             </form>
 
-            <p className="mt-6 text-center text-sm text-neutral-500">
+            <p className="mt-4 text-center text-xs text-neutral-500">
               Don&apos;t have an account?{" "}
               <Link
                 to="/signup"
@@ -300,8 +296,8 @@ const Login = () => {
             </p>
           </div>
 
-          <footer className="mt-5 text-center sm:mt-6">
-            <p className="text-xs text-neutral-400">
+          <footer className="mt-3 text-center">
+            <p className="text-[10px] text-neutral-400">
               &copy; {new Date().getFullYear()} Task Manager. All rights reserved.
             </p>
           </footer>
