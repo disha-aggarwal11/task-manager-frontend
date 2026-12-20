@@ -19,10 +19,17 @@ public record SignupRequest(
 
         Long departmentId,
 
-        String designation
+        String designation,
+
+        /**
+         * Role requested at signup: "MD" or "EMPLOYEE" (default).
+         * Only the first MD in the system is allowed; subsequent MD requests
+         * are automatically downgraded to EMPLOYEE.
+         */
+        String role
 
 ) {
     public SignupRequest(String username, String email, String password) {
-        this(username, email, password, null, null);
+        this(username, email, password, null, null, null);
     }
 }

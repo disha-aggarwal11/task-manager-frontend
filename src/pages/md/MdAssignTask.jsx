@@ -43,7 +43,7 @@ const MdAssignTask = () => {
       const [profileRes, deptRes, empRes] = await Promise.all([
         api.get('/profile'),
         api.get('/departments'),
-        api.get('/org/directory'),
+        api.get('/org/my-team'),
       ]);
       if (profileRes.data) {
         setUser(profileRes.data);

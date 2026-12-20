@@ -154,17 +154,15 @@ const HelpCenter = () => {
             <div>
               <h2 className="text-sm font-semibold text-neutral-900">Still need help?</h2>
               <p className="text-xs text-neutral-600">
-                Check the project README or open an issue on GitHub for support.
+                Contact your system administrator or the person who set up this Task Manager for your organisation.
               </p>
             </div>
           </div>
           <a
-            href="https://github.com/disha-aggarwal11/task-manager-frontend/issues"
-            target="_blank"
-            rel="noreferrer"
+            href="mailto:support@taskmanager.app"
             className="inline-flex h-10 items-center justify-center rounded-[10px] bg-[#1d5335] px-4 text-xs font-medium text-white transition-colors hover:bg-[#17462d]"
           >
-            Open Support Issue
+            Contact Support
           </a>
         </section>
       </div>

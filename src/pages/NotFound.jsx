@@ -16,7 +16,7 @@ const NotFound = () => {
         The page you&apos;re looking for doesn&apos;t exist or has been moved.
       </p>
       <Link
-        to={isAuthenticated ? '/dashboard' : '/login'}
+        to={isAuthenticated ? '/dashboard-type' : '/login'}
         className="mt-6 inline-flex h-11 items-center gap-2 rounded-[10px] bg-[#1d5335] px-5 text-sm font-medium text-white transition-colors hover:bg-[#17462d]"
       >
         <ArrowLeft className="h-4 w-4" />

@@ -35,13 +35,17 @@ public class AuthController {
         this.emailService = emailService;
     }
     @PostMapping("/signup")
-    public ResponseEntity<UserResponse> signup(
+    public ResponseEntity<LoginResponse> signup(
             @Valid @RequestBody SignupRequest request,
             HttpServletResponse response) {
 
         UserResponse created = authService.signup(request);
-        CookieUtil.clearRefreshTokenCookie(response);
-        return ResponseEntity.ok(created);
+        // Auto-login: generate token so frontend can navigate directly to the right dashboard
+        LoginResponse loginResponse = authService.signupAndLogin(request, created);
+        CookieUtil.addRefreshTokenCookie(response, loginResponse.refreshToken(), false);
+        return ResponseEntity.ok(
+                new LoginResponse(loginResponse.accessToken(), null, loginResponse.user())
+        );
     }
 
     @PostMapping("/login")

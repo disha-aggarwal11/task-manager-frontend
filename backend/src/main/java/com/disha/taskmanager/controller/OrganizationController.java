@@ -38,6 +38,19 @@ public class OrganizationController {
         return organizationService.getDirectory(departmentId, role, search, true);
     }
 
+    /**
+     * GET /org/my-team
+     * Returns active, assignable team-members for the current user:
+     *  - Excludes the caller themselves (can't assign to self)
+     *  - Excludes inactive accounts
+     *  - Ordered alphabetically by username
+     * Used by all task-assignment and information-broadcast forms.
+     */
+    @GetMapping("/my-team")
+    public List<UserResponse> getMyTeam(Authentication authentication) {
+        return organizationService.getMyTeam(authentication.getName());
+    }
+
     @GetMapping("/summary")
     public OrgSummaryResponse getSummary() {
         return organizationService.getSummary();

@@ -39,16 +39,13 @@ const EmployeeAssignTask = () => {
     try {
       const [profileRes, empRes] = await Promise.all([
         api.get('/profile'),
-        api.get('/org/directory'),
+        api.get('/org/my-team'),
       ]);
       if (profileRes.data) {
         setUser(profileRes.data);
         setStoredUser(profileRes.data);
       }
-      // Exclude self from list
-      const allEmployees = Array.isArray(empRes.data) ? empRes.data : [];
-      const currentUserId = profileRes.data?.id;
-      setEmployees(currentUserId ? allEmployees.filter((e) => e.id !== currentUserId) : allEmployees);
+      setEmployees(Array.isArray(empRes.data) ? empRes.data : []);
     } catch (err) {
       setError(getApiErrorMessage(err, 'Unable to load employee list.'));
     } finally {

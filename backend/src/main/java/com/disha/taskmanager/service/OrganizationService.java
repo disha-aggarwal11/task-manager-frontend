@@ -29,6 +29,22 @@ public class OrganizationService {
         this.departmentRepository = departmentRepository;
     }
 
+    /**
+     * Returns all active users except the caller — the assignable team for task/info assignment.
+     * Everyone in the same system (single-tenant deployment) is in the same organisation.
+     */
+    @Transactional(readOnly = true)
+    public List<UserResponse> getMyTeam(String callerEmail) {
+        UserEntity caller = userRepository.findByEmailIgnoreCase(callerEmail)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found."));
+
+        return userRepository.findAllByOrderByUsernameAsc().stream()
+                .filter(UserEntity::isActiveAccount)
+                .filter(u -> !u.getId().equals(caller.getId()))   // exclude self
+                .map(UserResponse::from)
+                .toList();
+    }
+
     @Transactional(readOnly = true)
     public List<UserResponse> getDirectory(Long departmentId, String roleFilter, String search, boolean includeInactive) {
         List<UserEntity> users = departmentId != null

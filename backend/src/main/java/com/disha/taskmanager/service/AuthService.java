@@ -70,10 +70,19 @@ public class AuthService {
             user.setDepartment(department);
         }
 
+        // Determine role: honour the requested role but enforce one-MD-per-system rule.
+        boolean wantsMd = "MD".equalsIgnoreCase(request.role());
         boolean isBootstrapMd = bootstrapMdEmail != null
                 && !bootstrapMdEmail.isBlank()
                 && bootstrapMdEmail.trim().equalsIgnoreCase(normalizedEmail);
-        user.setRole(isBootstrapMd ? Role.MD : Role.EMPLOYEE);
+
+        if (wantsMd || isBootstrapMd) {
+            // Allow MD only if no MD/Admin exists yet in the entire system.
+            boolean mdExists = repository.countByRoleIn(java.util.List.of(Role.MD, Role.ADMIN)) > 0;
+            user.setRole(mdExists ? Role.EMPLOYEE : Role.MD);
+        } else {
+            user.setRole(Role.EMPLOYEE);
+        }
 
         UserEntity savedUser = repository.save(user);
         return UserResponse.from(savedUser);
@@ -144,5 +153,13 @@ public class AuthService {
                 refreshToken.getToken(),
                 UserResponse.from(user)
         );
+    }
+
+    /** Sign up and immediately return a LoginResponse so the caller gets a JWT. */
+    public LoginResponse signupAndLogin(SignupRequest request, UserResponse created) {
+        // Re-fetch the full entity so we have the correct role embedded in the JWT
+        UserEntity user = repository.findByEmail(created.email())
+                .orElseThrow(() -> new RuntimeException("User not found after signup"));
+        return loginWithUser(user);
     }
 }
