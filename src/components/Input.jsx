@@ -13,6 +13,7 @@ const Input = ({
   disabled = false,
   className = '',
   labelClassName = '',
+  inputSize = 'md',
   id,
   ...props
 }) => {
@@ -20,13 +21,14 @@ const Input = ({
   const errorId = `${inputId}-error`;
   const helperId = `${inputId}-helper`;
   const ariaDescribedBy = error ? errorId : helperText ? helperId : undefined;
+  const heightClass = inputSize === 'sm' ? 'h-9' : 'h-11';
 
   return (
     <div className="w-full flex flex-col text-left">
       {label && (
         <label
           htmlFor={inputId}
-          className={`mb-2 block select-none text-sm font-medium text-neutral-700 ${labelClassName}`}
+          className={`mb-1 block select-none text-xs font-medium text-neutral-700 ${labelClassName}`}
         >
           {label}
           {required && <span className="text-[#d94343] ml-0.5" aria-hidden="true">*</span>}
@@ -45,10 +47,10 @@ const Input = ({
           disabled={disabled}
           aria-invalid={!!error}
           aria-describedby={ariaDescribedBy}
-          className={`h-12 w-full rounded-[10px] border bg-white px-3.5 text-sm text-neutral-900 placeholder:text-neutral-400 transition-[border-color,box-shadow] duration-200 focus:outline-none disabled:cursor-not-allowed disabled:opacity-50 ${
+          className={`${heightClass} w-full rounded-lg border bg-white px-3 text-sm text-neutral-900 placeholder:text-neutral-400 transition-[border-color,box-shadow] duration-200 focus:outline-none disabled:cursor-not-allowed disabled:opacity-50 ${
             error
-              ? 'border-red-400 pr-10 focus:border-red-500 focus:ring-4 focus:ring-red-500/10'
-              : 'border-neutral-200 hover:border-neutral-300 focus:border-[#1d5335] focus:ring-4 focus:ring-[#1d5335]/10'
+              ? 'border-red-400 pr-10 focus:border-red-500 focus:ring-2 focus:ring-red-500/10'
+              : 'border-neutral-200 hover:border-neutral-300 focus:border-[#1d5335] focus:ring-2 focus:ring-[#1d5335]/10'
           } ${className}`}
           {...props}
         />
@@ -61,13 +63,9 @@ const Input = ({
       </div>
 
       {error ? (
-        <p id={errorId} className="mt-1.5 text-xs text-red-600" role="alert">
-          {error}
-        </p>
+        <p id={errorId} className="mt-1 text-xs text-red-600" role="alert">{error}</p>
       ) : helperText ? (
-        <p id={helperId} className="mt-1.5 text-xs text-neutral-500">
-          {helperText}
-        </p>
+        <p id={helperId} className="mt-1 text-xs text-neutral-500">{helperText}</p>
       ) : null}
     </div>
   );

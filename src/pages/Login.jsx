@@ -164,13 +164,13 @@ const Login = () => {
         aria-hidden="true"
       />
 
-      <main className="relative z-10 flex flex-1 flex-col items-center justify-center px-4 py-4 sm:px-6">
-        <div className="w-full max-w-[400px]">
-          <header className="mb-3 flex justify-center overflow-visible">
+      <main className="relative z-10 flex flex-1 flex-col items-center justify-center px-4 py-3">
+        <div className="w-full max-w-sm">
+          <header className="mb-2 flex justify-center">
             <Logo size="sm" layout="horizontal" showSubtitle={false} />
           </header>
 
-          <div className="rounded-2xl border border-neutral-200/80 bg-white px-5 py-5 shadow-sm sm:px-7 sm:py-6">
+          <div className="rounded-2xl border border-neutral-200/80 bg-white px-5 py-5 shadow-sm">
             <div className="mb-4 space-y-0.5 text-center">
               <h1 className="text-lg font-semibold tracking-tight text-neutral-900">Welcome back</h1>
               <p className="text-xs text-neutral-500">Sign in to your account to continue</p>
@@ -188,6 +188,7 @@ const Login = () => {
 
             <form onSubmit={handleSubmit} className="space-y-3" noValidate>
               <Input
+                inputSize="sm"
                 label="Email"
                 name="email"
                 type="email"
@@ -202,6 +203,7 @@ const Login = () => {
               />
 
               <PasswordInput
+                inputSize="sm"
                 label="Password"
                 name="password"
                 autoComplete="current-password"

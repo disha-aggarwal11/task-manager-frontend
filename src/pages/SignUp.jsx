@@ -19,143 +19,109 @@ const GoogleIcon = () => (
   </svg>
 );
 
-const ROLE_OPTIONS = [
-  {
-    value: "EMPLOYEE",
-    title: "Employee",
-    sub: "Join a company with a code",
-    icon: Users,
-    active: "border-blue-500 bg-blue-50 ring-2 ring-blue-400/30",
-    inactive: "border-neutral-200 hover:border-blue-300",
-    iconBg: "bg-blue-100 text-blue-700",
-    check: "bg-blue-500",
-  },
-  {
-    value: "MD",
-    title: "MD / Owner",
-    sub: "Create a company workspace",
-    icon: Briefcase,
-    active: "border-[#1d5335] bg-[#1d5335]/5 ring-2 ring-[#1d5335]/25",
-    inactive: "border-neutral-200 hover:border-[#1d5335]/40",
-    iconBg: "bg-[#1d5335]/10 text-[#1d5335]",
-    check: "bg-[#1d5335]",
-  },
+const ROLES = [
+  { value: "EMPLOYEE", title: "Employee", sub: "Join with a code", icon: Users,
+    active: "border-blue-500 bg-blue-50", inactive: "border-neutral-200 hover:border-blue-300",
+    iconBg: "bg-blue-100 text-blue-700", check: "bg-blue-500" },
+  { value: "MD", title: "MD / Owner", sub: "Create a workspace", icon: Briefcase,
+    active: "border-[#1d5335] bg-[#1d5335]/5", inactive: "border-neutral-200 hover:border-[#1d5335]/40",
+    iconBg: "bg-[#1d5335]/10 text-[#1d5335]", check: "bg-[#1d5335]" },
 ];
 
-const SignUp = () => {
+export default function SignUp() {
   const navigate = useNavigate();
   const [role, setRole] = useState("EMPLOYEE");
   const [form, setForm] = useState({ name: "", email: "", password: "", orgName: "", orgCode: "" });
   const [errors, setErrors] = useState({});
   const [apiError, setApiError] = useState("");
-  const [isLoading, setIsLoading] = useState(false);
+  const [loading, setLoading] = useState(false);
 
   const validate = () => {
     const e = {};
-    if (!form.name.trim()) e.name = "Full name is required.";
-    if (!form.email.trim()) e.email = "Email is required.";
-    else if (!EMAIL_REGEX.test(form.email.trim())) e.email = "Enter a valid email.";
-    if (!form.password) e.password = "Password is required.";
-    else if (form.password.length < 6) e.password = "At least 6 characters.";
-    if (role === "MD" && !form.orgName.trim()) e.orgName = "Company name is required.";
+    if (!form.name.trim()) e.name = "Required.";
+    if (!form.email.trim()) e.email = "Required.";
+    else if (!EMAIL_REGEX.test(form.email.trim())) e.email = "Invalid email.";
+    if (!form.password) e.password = "Required.";
+    else if (form.password.length < 6) e.password = "Min 6 characters.";
+    if (role === "MD" && !form.orgName.trim()) e.orgName = "Required.";
     setErrors(e);
-    return Object.keys(e).length === 0;
+    return !Object.keys(e).length;
   };
 
-  const handleChange = (e) => {
+  const change = (e) => {
     const { name, value } = e.target;
-    setForm((p) => ({ ...p, [name]: value }));
-    if (errors[name]) setErrors((p) => ({ ...p, [name]: "" }));
+    setForm(p => ({ ...p, [name]: value }));
+    if (errors[name]) setErrors(p => ({ ...p, [name]: "" }));
     setApiError("");
   };
 
-  const handleSubmit = async (e) => {
+  const submit = async (e) => {
     e.preventDefault();
     if (!validate()) return;
-    setIsLoading(true);
+    setLoading(true);
     setApiError("");
     try {
       const res = await api.post("/auth/signup", {
-        username: form.name.trim(),
-        email: form.email.trim(),
-        password: form.password,
-        role,
+        username: form.name.trim(), email: form.email.trim(), password: form.password, role,
         orgName: role === "MD" ? form.orgName.trim() : null,
         orgCode: role === "EMPLOYEE" && form.orgCode.trim() ? form.orgCode.trim() : null,
       });
-      const data = res.data;
-      const token = data.accessToken || data.token;
+      const { accessToken, token, user } = res.data;
+      const t = accessToken || token;
       clearAuthHeader();
-      localStorage.removeItem("token");
-      localStorage.removeItem("user");
-      localStorage.removeItem("readNotifications");
-      if (token) {
-        localStorage.setItem("token", token);
-        if (data.user) localStorage.setItem("user", JSON.stringify(data.user));
-        navigate(isExecutiveRole(data.user?.role) ? "/md" : "/employee");
-      } else {
-        navigate("/login");
-      }
+      ["token","user","readNotifications"].forEach(k => localStorage.removeItem(k));
+      if (t) { localStorage.setItem("token", t); if (user) localStorage.setItem("user", JSON.stringify(user)); }
+      navigate(isExecutiveRole(user?.role) ? "/md" : "/employee");
     } catch (err) {
-      const msg = err.response?.data?.message || err.response?.data;
-      if (err.response?.status === 409) setApiError("An account with this email already exists.");
+      const msg = err.response?.data?.message;
+      if (err.response?.status === 409) setApiError("Email already exists.");
       else if (err.response?.status === 404) setApiError("Join code not found. Leave blank for personal use.");
-      else if (typeof msg === "string" && msg) setApiError(msg);
+      else if (typeof msg === "string") setApiError(msg);
       else if (err.request) setApiError("Cannot connect to server.");
-      else setApiError("Something went wrong. Please try again.");
-    } finally {
-      setIsLoading(false);
-    }
+      else setApiError("Something went wrong.");
+    } finally { setLoading(false); }
   };
 
   return (
-    <div className="min-h-screen bg-[#fafafa] font-sans flex flex-col">
-      <main className="flex flex-1 flex-col items-center justify-center px-4 py-4">
+    <div className="min-h-dvh bg-[#fafafa] flex flex-col overflow-y-auto">
+      <main className="flex flex-1 flex-col items-center justify-center px-4 py-3">
         <div className="w-full max-w-sm">
 
-          {/* Logo */}
-          <div className="mb-3 flex justify-center">
+          <div className="mb-2 flex justify-center">
             <Logo size="sm" layout="horizontal" showSubtitle={false} />
           </div>
 
-          <div className="rounded-2xl border border-neutral-200/80 bg-white px-5 py-5 shadow-sm">
-            <div className="mb-4 text-center">
-              <h1 className="text-lg font-semibold text-neutral-900">Create your account</h1>
-              <p className="text-xs text-neutral-500">Free to use. No credit card needed.</p>
+          <div className="rounded-2xl border border-neutral-200/80 bg-white px-5 py-4 shadow-sm">
+            <div className="mb-3 text-center">
+              <h1 className="text-base font-semibold text-neutral-900">Create your account</h1>
+              <p className="text-[11px] text-neutral-500">Free to use · No credit card needed</p>
             </div>
 
             {apiError && (
               <div role="alert" className="mb-3 flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">
-                <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-                <span>{apiError}</span>
+                <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" /><span>{apiError}</span>
               </div>
             )}
 
-            <form onSubmit={handleSubmit} className="space-y-3" noValidate>
-
+            <form onSubmit={submit} className="space-y-2.5" noValidate>
               {/* Role */}
               <div>
-                <p className="mb-1.5 text-xs font-medium text-neutral-700">I am signing up as</p>
+                <p className="mb-1 text-xs font-medium text-neutral-700">I am signing up as</p>
                 <div className="grid grid-cols-2 gap-2">
-                  {ROLE_OPTIONS.map((opt) => {
+                  {ROLES.map(opt => {
                     const sel = role === opt.value;
-                    const Icon = opt.icon;
                     return (
-                      <button key={opt.value} type="button" disabled={isLoading}
+                      <button key={opt.value} type="button" disabled={loading}
                         onClick={() => { setRole(opt.value); setApiError(""); setErrors({}); }}
-                        className={`relative flex items-center gap-2 rounded-xl border-2 p-2.5 text-left transition-all disabled:opacity-50 ${sel ? opt.active : opt.inactive}`}>
+                        className={`relative flex items-center gap-2 rounded-xl border-2 p-2 text-left transition-all disabled:opacity-50 ${sel ? opt.active : opt.inactive}`}>
                         <span className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-lg ${opt.iconBg}`}>
-                          <Icon className="h-4 w-4" />
+                          <opt.icon className="h-3.5 w-3.5" />
                         </span>
-                        <span className="min-w-0">
-                          <span className="block text-xs font-bold text-neutral-900 truncate">{opt.title}</span>
-                          <span className="block text-[10px] leading-tight text-neutral-500 truncate">{opt.sub}</span>
+                        <span className="min-w-0 flex-1">
+                          <span className="block text-xs font-bold text-neutral-900">{opt.title}</span>
+                          <span className="block text-[10px] text-neutral-500 leading-tight">{opt.sub}</span>
                         </span>
-                        {sel && (
-                          <span className={`absolute right-1.5 top-1.5 flex h-4 w-4 items-center justify-center rounded-full ${opt.check} text-white`}>
-                            <Check className="h-2.5 w-2.5" />
-                          </span>
-                        )}
+                        {sel && <span className={`absolute right-1.5 top-1.5 flex h-4 w-4 items-center justify-center rounded-full ${opt.check} text-white`}><Check className="h-2.5 w-2.5" /></span>}
                       </button>
                     );
                   })}
@@ -163,69 +129,35 @@ const SignUp = () => {
               </div>
 
               {/* Org field */}
-              {role === "MD" ? (
-                <div>
-                  <Input label="Company Name" name="orgName" type="text"
-                    value={form.orgName} onChange={handleChange} error={errors.orgName}
-                    placeholder="e.g. Acme Pvt Ltd" disabled={isLoading} required />
-                  <p className="mt-0.5 text-[10px] text-neutral-400">
-                    You'll get a join code to share with your team after signup.
-                  </p>
-                </div>
-              ) : (
-                <div>
-                  <Input label="Company Join Code (Optional)" name="orgCode" type="text"
-                    value={form.orgCode} onChange={handleChange} error={errors.orgCode}
-                    placeholder="e.g. ACME-4F2K — leave blank for personal use"
-                    disabled={isLoading} />
-                  <p className="mt-0.5 text-[10px] text-neutral-400">
-                    Ask your MD. Leave blank for personal task management.
-                  </p>
-                </div>
-              )}
+              {role === "MD"
+                ? <Input inputSize="sm" label="Company Name *" name="orgName" value={form.orgName} onChange={change} error={errors.orgName} placeholder="e.g. Acme Pvt Ltd" disabled={loading} required />
+                : <Input inputSize="sm" label="Join Code (optional)" name="orgCode" value={form.orgCode} onChange={change} error={errors.orgCode} placeholder="e.g. ACME-4F2K" disabled={loading} />
+              }
+              <p className="text-[10px] text-neutral-400 -mt-1">
+                {role === "MD" ? "You'll get a join code to share with your team." : "Get this from your MD. Leave blank for personal use."}
+              </p>
 
-              <Input label="Full Name" name="name" type="text" autoComplete="name"
-                value={form.name} onChange={handleChange} error={errors.name}
-                disabled={isLoading} required />
-
-              <Input label="Email" name="email" type="email" autoComplete="email"
-                value={form.email} onChange={handleChange} error={errors.email}
-                placeholder="you@company.com" disabled={isLoading} required />
-
-              <PasswordInput label="Password" name="password" autoComplete="new-password"
-                value={form.password} onChange={handleChange} error={errors.password}
-                helperText={!errors.password ? "At least 6 characters" : undefined}
-                disabled={isLoading} required />
+              <Input inputSize="sm" label="Full Name *" name="name" autoComplete="name" value={form.name} onChange={change} error={errors.name} disabled={loading} required />
+              <Input inputSize="sm" label="Email *" name="email" type="email" autoComplete="email" value={form.email} onChange={change} error={errors.email} placeholder="you@company.com" disabled={loading} required />
+              <PasswordInput inputSize="sm" label="Password *" name="password" autoComplete="new-password" value={form.password} onChange={change} error={errors.password} helperText={!errors.password ? "Min 6 characters" : undefined} disabled={loading} required />
 
               <div className="space-y-2 pt-1">
-                <Button type="submit" fullWidth isLoading={isLoading} loadingText="Creating account...">
-                  Create Account
-                </Button>
-                <div className="relative">
-                  <div className="absolute inset-0 flex items-center"><div className="w-full border-t border-neutral-200" /></div>
-                  <div className="relative flex justify-center"><span className="bg-white px-2 text-[10px] text-neutral-400">or</span></div>
-                </div>
-                <Button type="button" variant="social" fullWidth disabled={isLoading}
-                  onClick={() => { window.location.href = `${import.meta.env.VITE_API_BASE_URL || "http://localhost:8080"}/oauth2/authorization/google`; }}>
-                  <GoogleIcon />
-                  <span className="text-xs">Continue with Google</span>
+                <Button type="submit" fullWidth isLoading={loading} loadingText="Creating...">Create Account</Button>
+                <div className="relative"><div className="absolute inset-0 flex items-center"><div className="w-full border-t border-neutral-200" /></div><div className="relative flex justify-center"><span className="bg-white px-2 text-[10px] text-neutral-400">or</span></div></div>
+                <Button type="button" variant="social" fullWidth disabled={loading}
+                  onClick={() => { window.location.href = `${import.meta.env.VITE_API_BASE_URL||"http://localhost:8080"}/oauth2/authorization/google`; }}>
+                  <GoogleIcon /><span className="text-xs">Continue with Google</span>
                 </Button>
               </div>
             </form>
 
-            <p className="mt-4 text-center text-xs text-neutral-500">
-              Already have an account?{" "}
-              <Link to="/login" className="font-semibold text-[#1d5335] hover:text-[#17462d]">Log in</Link>
+            <p className="mt-3 text-center text-xs text-neutral-500">
+              Have an account? <Link to="/login" className="font-semibold text-[#1d5335] hover:text-[#17462d]">Log in</Link>
             </p>
           </div>
-
-          <p className="mt-3 text-center text-[10px] text-neutral-400">
-            &copy; {new Date().getFullYear()} Task Manager. All rights reserved.
-          </p>
+          <p className="mt-2 text-center text-[10px] text-neutral-400">&copy; {new Date().getFullYear()} Task Manager</p>
         </div>
       </main>
     </div>
   );
-};
-
-export default SignUp;
+}
