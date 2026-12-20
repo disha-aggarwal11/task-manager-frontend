@@ -27,16 +27,10 @@ public class JwtService {
     // Generate JWT
     // Generate JWT
     public String generateToken(UserEntity user) {
-
         Map<String, Object> claims = new HashMap<>();
-
-        // Safety check
-        if (user.getRole() == null) {
-            throw new RuntimeException("User has no role assigned.");
-        }
-
-        claims.put("role", user.getRole().name());
-
+        // Default to EMPLOYEE if role somehow null to prevent crash
+        String roleName = (user.getRole() != null) ? user.getRole().name() : "EMPLOYEE";
+        claims.put("role", roleName);
         return Jwts.builder()
                 .claims(claims)
                 .subject(user.getEmail())
