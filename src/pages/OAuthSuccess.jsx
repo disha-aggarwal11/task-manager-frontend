@@ -1,34 +1,52 @@
 import { useEffect } from "react";
-import { useNavigate, useSearchParams } from "react-router-dom";
-import { clearAuthHeader } from "../services/api";
+import { useNavigate } from "react-router-dom";
+import api, { clearAuthHeader } from "../services/api";
+import { clearSession, setStoredUser } from "../utils/storage";
 
+/**
+ * Exchanges the HttpOnly refreshToken cookie set by the OAuth2 callback
+ * for a short-lived access token and full user profile (including role & org).
+ * No tokens or PII ever appear in the URL query string.
+ */
 const OAuthSuccess = () => {
   const navigate = useNavigate();
-  const [searchParams] = useSearchParams();
 
   useEffect(() => {
-    const token = searchParams.get("token");
-    const email = searchParams.get("email");
-    const name = searchParams.get("name");
+    let active = true;
 
-    if (token) {
-      clearAuthHeader();
-      localStorage.removeItem("readNotifications");
-      localStorage.setItem("token", token);
-      if (email) {
-        localStorage.setItem(
-          "user",
-          JSON.stringify({
-            email,
-            username: name || email.split("@")[0],
-          })
-        );
+    const completeOAuth = async () => {
+      try {
+        clearAuthHeader();
+        localStorage.removeItem("readNotifications");
+
+        const res = await api.post("/auth/refresh-token");
+        const token = res.data?.accessToken || res.data?.token;
+        const user = res.data?.user;
+
+        if (!active) return;
+
+        if (!token) {
+          throw new Error("Missing access token");
+        }
+
+        localStorage.setItem("token", token);
+        if (user) {
+          setStoredUser(user);
+        }
+        navigate("/dashboard-type", { replace: true });
+      } catch {
+        if (!active) return;
+        clearAuthHeader();
+        clearSession();
+        navigate("/login?error=oauth_failed", { replace: true });
       }
-      navigate("/dashboard-type", { replace: true });
-    } else {
-      navigate("/login?error=oauth_failed", { replace: true });
-    }
-  }, [navigate, searchParams]);
+    };
+
+    completeOAuth();
+    return () => {
+      active = false;
+    };
+  }, [navigate]);
 
   return (
     <div className="flex min-h-screen items-center justify-center bg-[#fafafa]">

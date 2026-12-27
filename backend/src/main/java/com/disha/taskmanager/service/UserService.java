@@ -1,77 +1,72 @@
 package com.disha.taskmanager.service;
 
+import com.disha.taskmanager.dto.AdminUpdateUserRequest;
+import com.disha.taskmanager.dto.UserResponse;
 import com.disha.taskmanager.entity.UserEntity;
 import com.disha.taskmanager.repository.UserRepository;
-import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
+import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
-import org.springframework.data.domain.*;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
 
 @Service
-
 public class UserService {
 
     private final UserRepository repository;
     private final PasswordEncoder passwordEncoder;
 
-    public UserService(UserRepository repository, PasswordEncoder passwordEncoder){
-        this.repository=repository;
-        this.passwordEncoder=passwordEncoder;
+    public UserService(UserRepository repository, PasswordEncoder passwordEncoder) {
+        this.repository = repository;
+        this.passwordEncoder = passwordEncoder;
     }
 
-
-    public UserEntity createUser(UserEntity user) {
-
-        if (user.getUsername() == null || user.getUsername().isBlank()) {
-            throw new RuntimeException("Name cannot be empty.");
-        }
-
-        user.setPassword(passwordEncoder.encode(user.getPassword()));
-
-        return repository.save(user);
+    @Transactional(readOnly = true)
+    public List<UserResponse> getAllUsers() {
+        return repository.findAll().stream().map(UserResponse::from).toList();
     }
 
-    public List<UserEntity> getAllUsers() {
-        return repository.findAll();
+    @Transactional(readOnly = true)
+    public UserResponse getById(Long id) {
+        return UserResponse.from(repository.findById(id)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found.")));
     }
 
-    public UserEntity getById(Long id) {
-
-        return repository.findById(id)
-                .orElseThrow(() -> new RuntimeException("User not found."));
-    }
-
-    public UserEntity updateUser(Long id, UserEntity updateUser) {
-
-        if (updateUser.getUsername() == null || updateUser.getUsername().isBlank()) {
-            throw new RuntimeException("Name cannot be empty.");
-        }
-
+    @Transactional
+    public UserResponse updateUser(Long id, AdminUpdateUserRequest request) {
         UserEntity existingUser = repository.findById(id)
-                .orElseThrow(() -> new RuntimeException("User not found."));
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found."));
 
-        existingUser.setUsername(updateUser.getUsername());
-        existingUser.setEmail(updateUser.getEmail());
-        existingUser.setPassword(
-                passwordEncoder.encode(updateUser.getPassword())
-        );
-        return repository.save(existingUser);
-    }
-
-    public void delete(Long id) {
-
-        if (!repository.existsById(id)) {
-            throw new RuntimeException("User not found.");
+        String newEmail = request.email().trim().toLowerCase();
+        if (!newEmail.equalsIgnoreCase(existingUser.getEmail())
+                && repository.findByEmailIgnoreCase(newEmail).isPresent()) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "An account with this email already exists.");
         }
 
+        existingUser.setUsername(request.username().trim());
+        existingUser.setEmail(newEmail);
+        if (request.password() != null && !request.password().isBlank()) {
+            existingUser.setPassword(passwordEncoder.encode(request.password()));
+        }
+        return UserResponse.from(repository.save(existingUser));
+    }
+
+    @Transactional
+    public void delete(Long id) {
+        if (!repository.existsById(id)) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found.");
+        }
         repository.deleteById(id);
     }
-    public Page<UserEntity> getUsers(int page, int size, String sortBy) {
 
-        return repository.findAll(
-                PageRequest.of(page, size, Sort.by(sortBy))
-        );
+    @Transactional(readOnly = true)
+    public Page<UserResponse> getUsers(int page, int size, String sortBy) {
+        return repository.findAll(PageRequest.of(page, size, Sort.by(sortBy)))
+                .map(UserResponse::from);
     }
 }

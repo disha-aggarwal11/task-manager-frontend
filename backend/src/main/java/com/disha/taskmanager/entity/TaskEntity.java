@@ -10,13 +10,16 @@ import java.time.LocalDateTime;
         indexes = {
                 @Index(name = "idx_title", columnList = "title"),
                 @Index(name = "idx_tasks_user", columnList = "user_id"),
+                @Index(name = "idx_tasks_user_completed_due", columnList = "user_id, completed, due_date"),
                 @Index(name = "idx_tasks_assigned_by", columnList = "assigned_by_id"),
                 @Index(name = "idx_tasks_assigned_to", columnList = "assigned_to_id"),
+                @Index(name = "idx_tasks_assigned_to_completed_due", columnList = "assigned_to_id, completed, due_date"),
                 @Index(name = "idx_tasks_due_date", columnList = "due_date"),
                 @Index(name = "idx_tasks_completed", columnList = "completed"),
                 @Index(name = "idx_tasks_completed_at", columnList = "completed_at"),
                 @Index(name = "idx_tasks_inter_dept", columnList = "inter_dept"),
-                @Index(name = "idx_tasks_batch", columnList = "assignment_batch_id")
+                @Index(name = "idx_tasks_batch", columnList = "assignment_batch_id"),
+                @Index(name = "idx_tasks_audio_url", columnList = "audio_url")
         }
 )
 public class TaskEntity {

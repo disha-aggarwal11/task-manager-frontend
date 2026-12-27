@@ -5,7 +5,6 @@ import {
   CheckCircle2,
   Send,
   Users,
-  UserCheck,
   ArrowRight,
   ClipboardList,
 } from 'lucide-react';

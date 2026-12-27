@@ -4,6 +4,7 @@ import com.disha.taskmanager.entity.PasswordResetToken;
 import com.disha.taskmanager.entity.UserEntity;
 import com.disha.taskmanager.repository.PasswordResetTokenRepository;
 import com.disha.taskmanager.repository.UserRepository;
+import com.disha.taskmanager.util.TokenHashUtil;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
@@ -31,187 +32,109 @@ class PasswordResetServiceTest {
     @Mock
     private PasswordEncoder passwordEncoder;
 
+    @Mock
+    private RefreshTokenService refreshTokenService;
+
     @InjectMocks
     private PasswordResetService passwordResetService;
 
-    // ==========================================
-    // createPasswordResetToken()
-    // ==========================================
-
     @Test
-    void createPasswordResetTokenShouldGenerateTokenSuccessfully() {
-
+    void createPasswordResetTokenShouldStoreHashAndReturnRawToken() {
         UserEntity user = new UserEntity();
         user.setId(1L);
         user.setEmail("kiara@gmail.com");
+        user.setActive(true);
 
-        when(userRepository.findByEmail("kiara@gmail.com"))
-                .thenReturn(Optional.of(user));
+        when(userRepository.findByEmailIgnoreCase("kiara@gmail.com")).thenReturn(Optional.of(user));
+        when(tokenRepository.save(any(PasswordResetToken.class))).thenAnswer(inv -> inv.getArgument(0));
 
-        when(tokenRepository.save(any(PasswordResetToken.class)))
-                .thenAnswer(invocation -> invocation.getArgument(0));
+        String rawToken = passwordResetService.createPasswordResetToken("kiara@gmail.com");
 
-        String token =
-                passwordResetService.createPasswordResetToken(
-                        "kiara@gmail.com"
-                );
-
-        assertNotNull(token);
-
-        ArgumentCaptor<PasswordResetToken> captor =
-                ArgumentCaptor.forClass(PasswordResetToken.class);
-
+        assertNotNull(rawToken);
+        ArgumentCaptor<PasswordResetToken> captor = ArgumentCaptor.forClass(PasswordResetToken.class);
         verify(tokenRepository).save(captor.capture());
 
-        PasswordResetToken savedToken =
-                captor.getValue();
-
-        assertEquals(user, savedToken.getUser());
-
-        assertEquals(token, savedToken.getToken());
-
-        assertNotNull(savedToken.getExpiryDate());
+        PasswordResetToken saved = captor.getValue();
+        assertEquals(user, saved.getUser());
+        assertNotEquals(rawToken, saved.getToken());
+        assertEquals(TokenHashUtil.sha256Hex(rawToken), saved.getToken());
+        assertNotNull(saved.getExpiryDate());
 
         verify(tokenRepository).deleteByUser(user);
-
-        verify(userRepository).findByEmail("kiara@gmail.com");
+        verify(tokenRepository).flush();
     }
 
     @Test
-    void createPasswordResetTokenShouldThrowExceptionWhenUserNotFound() {
+    void createPasswordResetTokenShouldThrowWhenUserNotFound() {
+        when(userRepository.findByEmailIgnoreCase("unknown@gmail.com")).thenReturn(Optional.empty());
 
-        when(userRepository.findByEmail("unknown@gmail.com"))
-                .thenReturn(Optional.empty());
-
-        RuntimeException exception =
-                assertThrows(
-                        RuntimeException.class,
-                        () -> passwordResetService
-                                .createPasswordResetToken(
-                                        "unknown@gmail.com"
-                                )
-                );
-
-        assertEquals(
-                "User not found",
-                exception.getMessage()
+        RuntimeException ex = assertThrows(
+                RuntimeException.class,
+                () -> passwordResetService.createPasswordResetToken("unknown@gmail.com")
         );
 
-        verify(tokenRepository, never())
-                .save(any());
-
-        verify(tokenRepository, never())
-                .deleteByUser(any());
+        assertEquals("User not found", ex.getMessage());
+        verify(tokenRepository, never()).save(any());
+        verify(tokenRepository, never()).deleteByUser(any());
     }
 
-    // ==========================================
-    // resetPassword()
-    // ==========================================
-
     @Test
-    void resetPasswordShouldUpdatePasswordSuccessfully() {
-
+    void resetPasswordShouldUpdatePasswordAndRevokeRefreshTokens() {
         UserEntity user = new UserEntity();
+        user.setActive(true);
         user.setPassword("oldPassword");
 
-        PasswordResetToken token =
-                new PasswordResetToken();
-
-        token.setToken("reset-token");
+        String raw = "reset-token-123";
+        String hashed = TokenHashUtil.sha256Hex(raw);
+        PasswordResetToken token = new PasswordResetToken();
+        token.setToken(hashed);
         token.setUser(user);
-        token.setExpiryDate(
-                LocalDateTime.now().plusMinutes(15)
-        );
+        token.setExpiryDate(LocalDateTime.now().plusMinutes(15));
 
-        when(tokenRepository.findByToken("reset-token"))
-                .thenReturn(Optional.of(token));
+        when(tokenRepository.findByToken(hashed)).thenReturn(Optional.of(token));
+        when(passwordEncoder.encode("newPassword123")).thenReturn("encodedPassword");
 
-        when(passwordEncoder.encode("newPassword"))
-                .thenReturn("encodedPassword");
+        passwordResetService.resetPassword(raw, "newPassword123");
 
-        passwordResetService.resetPassword(
-                "reset-token",
-                "newPassword"
-        );
-
-        assertEquals(
-                "encodedPassword",
-                user.getPassword()
-        );
-
-        verify(passwordEncoder)
-                .encode("newPassword");
-
-        verify(userRepository)
-                .save(user);
-
-        verify(tokenRepository)
-                .delete(token);
+        assertEquals("encodedPassword", user.getPassword());
+        verify(userRepository).save(user);
+        verify(tokenRepository).delete(token);
+        verify(refreshTokenService).deleteByUser(user);
     }
 
     @Test
-    void resetPasswordShouldThrowExceptionWhenTokenInvalid() {
+    void resetPasswordShouldThrowWhenTokenInvalid() {
+        String hashed = TokenHashUtil.sha256Hex("wrong-token");
+        when(tokenRepository.findByToken(hashed)).thenReturn(Optional.empty());
 
-        when(tokenRepository.findByToken("wrong-token"))
-                .thenReturn(Optional.empty());
-
-        RuntimeException exception =
-                assertThrows(
-                        RuntimeException.class,
-                        () -> passwordResetService.resetPassword(
-                                "wrong-token",
-                                "password123"
-                        )
-                );
-
-        assertEquals(
-                "Invalid token",
-                exception.getMessage()
+        RuntimeException ex = assertThrows(
+                RuntimeException.class,
+                () -> passwordResetService.resetPassword("wrong-token", "password123")
         );
 
-        verify(userRepository, never())
-                .save(any());
-
-        verify(tokenRepository, never())
-                .delete(any());
+        assertEquals("Invalid token", ex.getMessage());
+        verify(userRepository, never()).save(any());
+        verify(tokenRepository, never()).delete(any());
     }
 
     @Test
-    void resetPasswordShouldThrowExceptionWhenTokenExpired() {
-
+    void resetPasswordShouldThrowWhenTokenExpired() {
         UserEntity user = new UserEntity();
-
-        PasswordResetToken token =
-                new PasswordResetToken();
-
+        String raw = "expired-token";
+        String hashed = TokenHashUtil.sha256Hex(raw);
+        PasswordResetToken token = new PasswordResetToken();
         token.setUser(user);
+        token.setExpiryDate(LocalDateTime.now().minusMinutes(5));
 
-        token.setExpiryDate(
-                LocalDateTime.now().minusMinutes(5)
+        when(tokenRepository.findByToken(hashed)).thenReturn(Optional.of(token));
+
+        RuntimeException ex = assertThrows(
+                RuntimeException.class,
+                () -> passwordResetService.resetPassword(raw, "password123")
         );
 
-        when(tokenRepository.findByToken("expired-token"))
-                .thenReturn(Optional.of(token));
-
-        RuntimeException exception =
-                assertThrows(
-                        RuntimeException.class,
-                        () -> passwordResetService.resetPassword(
-                                "expired-token",
-                                "password123"
-                        )
-                );
-
-        assertEquals(
-                "Reset token expired",
-                exception.getMessage()
-        );
-
-        verify(tokenRepository)
-                .delete(token);
-
-        verify(userRepository, never())
-                .save(any());
+        assertEquals("Reset token expired", ex.getMessage());
+        verify(tokenRepository).delete(token);
+        verify(userRepository, never()).save(any());
     }
-
 }

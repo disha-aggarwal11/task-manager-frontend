@@ -2,15 +2,19 @@ package com.disha.taskmanager.dto;
 
 import com.disha.taskmanager.entity.TaskEntity;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Pattern;
+import jakarta.validation.constraints.Size;
 
 import java.time.LocalDate;
 
 public record TaskRequest(
 
         @NotBlank(message = "Title is required")
+        @Size(max = 500, message = "Title must be at most 500 characters")
         String title,
 
         @NotBlank(message = "Description is required")
+        @Size(max = 4000, message = "Description must be at most 4000 characters")
         String description,
 
         Boolean completed,
@@ -25,12 +29,16 @@ public record TaskRequest(
 
         Integer dueDays,
 
+        @Size(max = 2000, message = "Progress details must be at most 2000 characters")
         String progressDetails,
 
         LocalDate completedAt,
 
+        @Size(max = 1000, message = "Reason for delay must be at most 1000 characters")
         String reasonForDelay,
 
+        @Size(max = 500, message = "Audio URL too long")
+        @Pattern(regexp = "^$|/files/audio/[a-zA-Z0-9._-]+", message = "Invalid audio URL")
         String audioUrl
 
 ) {

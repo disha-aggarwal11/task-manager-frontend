@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react';
 import { Volume2, Loader2 } from 'lucide-react';
 import api from '../services/api';
 
+const SAFE_AUDIO_PATH = /^\/files\/audio\/[0-9a-fA-F-]+\.(webm|mp3|wav|m4a|ogg|aac|mp4)$/;
+
 const AudioPlayer = ({ audioUrl }) => {
   const [objectUrl, setObjectUrl] = useState('');
   const [isLoading, setIsLoading] = useState(false);
@@ -13,7 +15,7 @@ const AudioPlayer = ({ audioUrl }) => {
     };
   }, [objectUrl]);
 
-  if (!audioUrl) return null;
+  if (!audioUrl || !SAFE_AUDIO_PATH.test(audioUrl)) return null;
 
   const loadAndPlay = async () => {
     if (objectUrl) return;

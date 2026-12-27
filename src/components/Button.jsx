@@ -24,7 +24,7 @@ const Button = ({
     ghost:
       'bg-transparent hover:bg-[#f2f0ea] text-stone-600 hover:text-[#1a1a1a] focus:ring-[#1d5335]/30',
     social:
-      'border border-neutral-200 bg-white text-neutral-700 shadow-sm hover:border-neutral-300 hover:bg-neutral-50 hover:shadow active:scale-[0.99] focus:ring-neutral-200/80',
+      'border border-neutral-200 bg-white text-neutral-700 font-normal shadow-sm hover:border-neutral-300 hover:bg-neutral-50 hover:shadow active:scale-[0.99] focus:ring-neutral-200/80',
   };
 
   const widthStyle = fullWidth ? 'w-full' : '';
@@ -63,9 +63,9 @@ const Button = ({
           <span className="font-medium">{loadingText}</span>
         </span>
       ) : (
-        <span className="flex items-center justify-center gap-2.5">
+        <span className="flex items-center justify-center gap-2">
           {Icon && <Icon className="w-4 h-4 shrink-0" aria-hidden="true" />}
-          <span>{children}</span>
+          {children}
         </span>
       )}
     </button>

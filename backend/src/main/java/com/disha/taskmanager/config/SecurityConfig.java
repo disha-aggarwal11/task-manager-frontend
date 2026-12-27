@@ -9,6 +9,7 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.core.annotation.Order;
 import org.springframework.http.HttpMethod;
 import org.springframework.security.config.Customizer;
+import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
@@ -18,10 +19,12 @@ import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 
+import java.util.Arrays;
 import java.util.List;
 
 @Configuration
 @EnableWebSecurity
+@EnableMethodSecurity
 public class SecurityConfig {
 
     private final JwtFilter jwtFilter;
@@ -30,15 +33,19 @@ public class SecurityConfig {
     @Value("${app.frontend-url:http://localhost:5173}")
     private String frontendUrl;
 
+    @Value("${app.cors.allowed-origins:}")
+    private String corsAllowedOrigins;
+
+    @Value("${app.swagger.enabled:true}")
+    private boolean swaggerEnabled;
+
     public SecurityConfig(JwtFilter jwtFilter, OAuth2LoginSuccessHandler successHandler) {
         this.jwtFilter = jwtFilter;
         this.successHandler = successHandler;
     }
 
     /**
-     * API security chain — handles all /api and REST requests.
-     * Uses JWT, fully stateless, no HTML forms.
-     * Order(1) = evaluated first.
+     * API security chain — stateless JWT authentication with strict security headers.
      */
     @Bean
     @Order(1)
@@ -57,6 +64,8 @@ public class SecurityConfig {
             .headers(headers -> headers
                 .frameOptions(frame -> frame.deny())
                 .contentTypeOptions(Customizer.withDefaults())
+                .contentSecurityPolicy(csp -> csp
+                    .policyDirectives("default-src 'none'; frame-ancestors 'none'; base-uri 'none'"))
                 .httpStrictTransportSecurity(hsts -> hsts
                     .includeSubDomains(true)
                     .maxAgeInSeconds(31536000))
@@ -103,19 +112,26 @@ public class SecurityConfig {
     }
 
     /**
-     * OAuth2 / web login chain — handles OAuth2 redirects and login UI.
-     * Uses sessions (required by OAuth2).
-     * Order(2) = evaluated second.
+     * OAuth2 web login chain — uses sessions required for the OAuth2 authorization handshake.
      */
     @Bean
     @Order(2)
     public SecurityFilterChain oauthSecurityFilterChain(HttpSecurity http) throws Exception {
         http
             .securityMatcher("/oauth2/**", "/login/**", "/v3/api-docs/**",
-                             "/swagger-ui/**", "/swagger-ui.html")
+                             "/swagger-ui/**", "/swagger-ui.html", "/actuator/**")
             .csrf(csrf -> csrf.disable())
             .cors(Customizer.withDefaults())
-            .authorizeHttpRequests(auth -> auth.anyRequest().permitAll())
+            .authorizeHttpRequests(auth -> {
+                auth.requestMatchers("/oauth2/**", "/login/**").permitAll();
+                auth.requestMatchers("/actuator/health", "/actuator/health/**").permitAll();
+                if (swaggerEnabled) {
+                    auth.requestMatchers("/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html").permitAll();
+                } else {
+                    auth.requestMatchers("/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html").denyAll();
+                }
+                auth.anyRequest().hasRole("ADMIN");
+            })
             .oauth2Login(oauth -> oauth
                 .successHandler(successHandler)
                 .failureHandler((request, response, exception) ->
@@ -125,16 +141,46 @@ public class SecurityConfig {
         return http.build();
     }
 
+    /**
+     * Fallback deny-all chain so unmapped routes cannot accidentally bypass security.
+     */
+    @Bean
+    @Order(3)
+    public SecurityFilterChain fallbackSecurityFilterChain(HttpSecurity http) throws Exception {
+        http
+            .csrf(csrf -> csrf.disable())
+            .cors(Customizer.withDefaults())
+            .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+            .authorizeHttpRequests(auth -> auth.anyRequest().denyAll());
+
+        return http.build();
+    }
+
     @Bean
     public CorsConfigurationSource corsConfigurationSource() {
         CorsConfiguration config = new CorsConfiguration();
-        config.setAllowedOriginPatterns(List.of("http://localhost:*", "http://127.0.0.1:*"));
+        List<String> origins = resolveAllowedOrigins();
+        config.setAllowedOriginPatterns(origins);
         config.setAllowedMethods(List.of("GET", "POST", "PUT", "DELETE", "PATCH", "OPTIONS"));
-        config.setAllowedHeaders(List.of("*"));
+        config.setAllowedHeaders(List.of(
+                "Authorization", "Content-Type", "Accept", "Origin", "X-Requested-With", "X-Request-Id"
+        ));
+        config.setExposedHeaders(List.of("X-Request-Id", "Retry-After", "X-RateLimit-Remaining"));
         config.setAllowCredentials(true);
+        config.setMaxAge(3600L);
 
         UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
         source.registerCorsConfiguration("/**", config);
         return source;
+    }
+
+    private List<String> resolveAllowedOrigins() {
+        if (corsAllowedOrigins != null && !corsAllowedOrigins.isBlank()) {
+            return Arrays.stream(corsAllowedOrigins.split(","))
+                    .map(String::trim)
+                    .filter(s -> !s.isEmpty())
+                    .toList();
+        }
+        return List.of(frontendUrl, "http://localhost:*", "http://127.0.0.1:*");
     }
 }

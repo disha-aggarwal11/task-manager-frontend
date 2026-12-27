@@ -1,0 +1,11 @@
+# Copy to application-dev.properties (gitignored) or supply via environment variables.
+# NEVER commit real secrets to version control.
+
+spring.datasource.password=REPLACE_WITH_DB_PASSWORD
+# Must be at least 32 random characters (256 bits) for HS256
+jwt.secret=REPLACE_WITH_AT_LEAST_32_RANDOM_CHARACTERS_LONG_SECRET
+spring.mail.username=REPLACE_WITH_SMTP_EMAIL
+spring.mail.password=REPLACE_WITH_SMTP_APP_PASSWORD
+
+spring.security.oauth2.client.registration.google.client-id=REPLACE_WITH_GOOGLE_CLIENT_ID
+spring.security.oauth2.client.registration.google.client-secret=REPLACE_WITH_GOOGLE_CLIENT_SECRET

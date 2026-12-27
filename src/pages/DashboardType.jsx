@@ -295,8 +295,8 @@ const DashboardType = () => {
             </div>
           )}
 
-          {/* Join Code Banner — shown so MD can share it with employees */}
-          {myOrg?.joinCode && (
+          {/* Join Code Banner — shown only to MD/Admin so they can share it with employees */}
+          {canAccessMd && myOrg?.joinCode && (
             <div className="mt-6 rounded-[20px] border border-[#1d5335]/25 bg-[#1d5335]/5 p-5">
               <p className="text-xs font-semibold uppercase tracking-wide text-[#1d5335]">
                 Your Organisation — {myOrg.name}

@@ -1,5 +1,6 @@
 package com.disha.taskmanager.security;
 
+import com.disha.taskmanager.entity.Role;
 import com.disha.taskmanager.entity.UserEntity;
 import com.disha.taskmanager.repository.UserRepository;
 import io.jsonwebtoken.JwtException;
@@ -22,14 +23,12 @@ import java.util.List;
 @Component
 public class JwtFilter extends OncePerRequestFilter {
 
-    private static final Logger logger =
-            LoggerFactory.getLogger(JwtFilter.class);
+    private static final Logger logger = LoggerFactory.getLogger(JwtFilter.class);
 
     private final JwtService jwtService;
     private final UserRepository repository;
 
-    public JwtFilter(JwtService jwtService,
-                     UserRepository repository) {
+    public JwtFilter(JwtService jwtService, UserRepository repository) {
         this.jwtService = jwtService;
         this.repository = repository;
     }
@@ -42,65 +41,53 @@ public class JwtFilter extends OncePerRequestFilter {
 
         String path = request.getServletPath();
 
-        if (
-                path.startsWith("/auth/") ||
-                        path.startsWith("/oauth2/") ||
-                        path.startsWith("/login") ||
-                        path.startsWith("/swagger-ui") ||
-                        path.startsWith("/v3/api-docs")
-        ) {
+        if (path.startsWith("/auth/")
+                || path.startsWith("/oauth2/")
+                || path.startsWith("/login")
+                || path.startsWith("/swagger-ui")
+                || path.startsWith("/v3/api-docs")
+                || path.startsWith("/actuator")) {
             filterChain.doFilter(request, response);
             return;
         }
 
-        logger.debug("Request URI: {}", request.getServletPath());
-
         String authHeader = request.getHeader("Authorization");
 
-        // No JWT token -> continue request
         if (authHeader == null || !authHeader.startsWith("Bearer ")) {
             filterChain.doFilter(request, response);
             return;
         }
 
-        // Remove "Bearer "
-        String token = authHeader.substring(7);
+        String token = authHeader.substring(7).trim();
+        if (token.isEmpty()) {
+            filterChain.doFilter(request, response);
+            return;
+        }
 
         try {
-            // Extract email from JWT
             String email = jwtService.extractEmail(token);
 
-            // Authenticate only if user is not already authenticated
-            if (email != null &&
-                    SecurityContextHolder.getContext().getAuthentication() == null) {
-
-                UserEntity user = repository.findByEmail(email)
-                        .orElse(null);
+            if (email != null && SecurityContextHolder.getContext().getAuthentication() == null) {
+                UserEntity user = repository.findByEmailIgnoreCase(email).orElse(null);
 
                 if (user != null && user.isActiveAccount() && jwtService.isTokenValid(token, user)) {
+                    Role role = user.getRole() != null ? user.getRole() : Role.EMPLOYEE;
 
                     UsernamePasswordAuthenticationToken authentication =
                             new UsernamePasswordAuthenticationToken(
                                     user.getEmail(),
                                     null,
-                                    List.of(
-                                            new SimpleGrantedAuthority(
-                                                    "ROLE_" + user.getRole().name()
-                                            )
-                                    )
+                                    List.of(new SimpleGrantedAuthority("ROLE_" + role.name()))
                             );
 
-                    authentication.setDetails(
-                            new WebAuthenticationDetailsSource()
-                                    .buildDetails(request)
-                    );
-
-                    SecurityContextHolder.getContext()
-                            .setAuthentication(authentication);
+                    authentication.setDetails(new WebAuthenticationDetailsSource().buildDetails(request));
+                    SecurityContextHolder.getContext().setAuthentication(authentication);
+                } else {
+                    SecurityContextHolder.clearContext();
                 }
             }
         } catch (JwtException | IllegalArgumentException ex) {
-            logger.debug("Invalid or expired JWT token: {}", ex.getMessage());
+            logger.debug("Rejected invalid or expired JWT token: {}", ex.getMessage());
             SecurityContextHolder.clearContext();
         }
 

@@ -6,23 +6,30 @@ import com.disha.taskmanager.entity.Department;
 import com.disha.taskmanager.entity.Organisation;
 import com.disha.taskmanager.entity.UserEntity;
 import com.disha.taskmanager.repository.DepartmentRepository;
+import com.disha.taskmanager.repository.OrganisationRepository;
 import com.disha.taskmanager.repository.UserRepository;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 @Service
 public class DepartmentService {
 
     private final DepartmentRepository departmentRepository;
     private final UserRepository userRepository;
+    private final OrganisationRepository organisationRepository;
 
-    public DepartmentService(DepartmentRepository departmentRepository, UserRepository userRepository) {
+    public DepartmentService(DepartmentRepository departmentRepository,
+                             UserRepository userRepository,
+                             OrganisationRepository organisationRepository) {
         this.departmentRepository = departmentRepository;
         this.userRepository = userRepository;
+        this.organisationRepository = organisationRepository;
     }
 
     private UserEntity requireUser(String email) {
@@ -37,31 +44,36 @@ public class DepartmentService {
         return user.getOrganisation();
     }
 
-    // ── Org-scoped reads ──────────────────────────────────────────────────────
-
     @Transactional(readOnly = true)
     public List<DepartmentResponse> getAllDepartments(String callerEmail) {
         UserEntity caller = requireUser(callerEmail);
         Organisation org = requireOrg(caller);
+
+        Map<Long, Long> counts = new HashMap<>();
+        for (Object[] row : userRepository.countUsersByDepartmentInOrg(org.getId())) {
+            counts.put((Long) row[0], (Long) row[1]);
+        }
+
         return departmentRepository.findByOrganisationIdOrderByNameAsc(org.getId())
                 .stream()
-                .map(d -> toResponse(d, org.getId()))
+                .map(d -> new DepartmentResponse(
+                        d.getId(), d.getName(), d.getCode(),
+                        d.getDescription(), counts.getOrDefault(d.getId(), 0L), d.getCreatedAt()))
                 .toList();
     }
 
-    /** Public endpoint used at signup — no auth, returns depts for given orgCode. */
+    /** Public endpoint used at signup — indexed lookup by orgCode, omits internal member counts. */
     @Transactional(readOnly = true)
     public List<DepartmentResponse> getPublicDepartments(String orgCode) {
         if (orgCode == null || orgCode.isBlank()) return List.of();
-        // Resolve org from code, then return its depts
-        return departmentRepository.findAllByOrderByNameAsc().stream()
-                .filter(d -> d.getOrganisation() != null
-                        && d.getOrganisation().getJoinCode().equalsIgnoreCase(orgCode.trim()))
-                .map(d -> toResponse(d, d.getOrganisation().getId()))
-                .toList();
+        return organisationRepository.findByJoinCodeIgnoreCase(orgCode.trim())
+                .map(org -> departmentRepository.findByOrganisationIdOrderByNameAsc(org.getId())
+                        .stream()
+                        .map(d -> new DepartmentResponse(d.getId(), d.getName(), d.getCode(),
+                                d.getDescription(), 0L, null))
+                        .toList())
+                .orElse(List.of());
     }
-
-    // ── Org-scoped writes ─────────────────────────────────────────────────────
 
     @Transactional
     public DepartmentResponse createDepartment(DepartmentRequest request, String callerEmail) {
@@ -80,7 +92,9 @@ public class DepartmentService {
         Department dept = new Department(name, code, request.description() != null
                 ? request.description().trim() : null);
         dept.setOrganisation(org);
-        return toResponse(departmentRepository.save(dept), org.getId());
+        Department saved = departmentRepository.save(dept);
+        return new DepartmentResponse(saved.getId(), saved.getName(), saved.getCode(),
+                saved.getDescription(), 0L, saved.getCreatedAt());
     }
 
     @Transactional
@@ -111,7 +125,10 @@ public class DepartmentService {
         dept.setName(name);
         dept.setCode(code);
         dept.setDescription(request.description() != null ? request.description().trim() : null);
-        return toResponse(departmentRepository.save(dept), org.getId());
+        Department saved = departmentRepository.save(dept);
+        long members = userRepository.countByDepartmentId(saved.getId());
+        return new DepartmentResponse(saved.getId(), saved.getName(), saved.getCode(),
+                saved.getDescription(), members, saved.getCreatedAt());
     }
 
     @Transactional
@@ -134,15 +151,7 @@ public class DepartmentService {
         departmentRepository.delete(dept);
     }
 
-    // ── Helpers ───────────────────────────────────────────────────────────────
-
     private String normalizeCode(String code) {
         return (code == null || code.isBlank()) ? null : code.trim().toUpperCase();
-    }
-
-    private DepartmentResponse toResponse(Department dept, Long orgId) {
-        long memberCount = userRepository.countByDepartmentId(dept.getId());
-        return new DepartmentResponse(dept.getId(), dept.getName(), dept.getCode(),
-                dept.getDescription(), memberCount, dept.getCreatedAt());
     }
 }

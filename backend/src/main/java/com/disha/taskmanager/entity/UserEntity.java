@@ -14,12 +14,17 @@ import java.util.List;
 @Entity
 @Table(
         name = "users",
+        uniqueConstraints = {
+                @UniqueConstraint(name = "uk_users_email", columnNames = "email")
+        },
         indexes = {
-                @Index(name = "idx_email", columnList = "email"),
+                @Index(name = "idx_email", columnList = "email", unique = true),
                 @Index(name = "idx_users_department", columnList = "department_id"),
                 @Index(name = "idx_users_manager", columnList = "manager_id"),
                 @Index(name = "idx_users_role", columnList = "role"),
-                @Index(name = "idx_users_org", columnList = "organisation_id")
+                @Index(name = "idx_users_org", columnList = "organisation_id"),
+                @Index(name = "idx_users_org_active", columnList = "organisation_id, active"),
+                @Index(name = "idx_users_org_dept", columnList = "organisation_id, department_id")
         }
 )
 public class UserEntity {
@@ -33,6 +38,7 @@ public class UserEntity {
 
     @NotBlank(message = "Email is required")
     @Email(message = "Enter a valid email")
+    @Column(nullable = false, unique = true, length = 255)
     private String email;
 
     @NotBlank(message = "Password is required")
@@ -73,11 +79,21 @@ public class UserEntity {
 
     @PrePersist
     protected void onCreate() {
+        if (this.email != null) {
+            this.email = this.email.trim().toLowerCase();
+        }
         if (this.createdAt == null) {
             this.createdAt = LocalDateTime.now();
         }
         if (this.active == null) {
             this.active = true;
+        }
+    }
+
+    @PreUpdate
+    protected void onUpdate() {
+        if (this.email != null) {
+            this.email = this.email.trim().toLowerCase();
         }
     }
 

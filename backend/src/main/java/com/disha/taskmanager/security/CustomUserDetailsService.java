@@ -1,5 +1,6 @@
 package com.disha.taskmanager.security;
 
+import com.disha.taskmanager.entity.Role;
 import com.disha.taskmanager.entity.UserEntity;
 import com.disha.taskmanager.repository.UserRepository;
 import org.springframework.security.core.userdetails.User;
@@ -18,17 +19,17 @@ public class CustomUserDetailsService implements UserDetailsService {
     }
 
     @Override
-    public UserDetails loadUserByUsername(String email)
-            throws UsernameNotFoundException {
+    public UserDetails loadUserByUsername(String email) throws UsernameNotFoundException {
+        UserEntity user = repository.findByEmailIgnoreCase(email)
+                .orElseThrow(() -> new UsernameNotFoundException("User not found"));
 
-        UserEntity user = repository.findByEmail(email)
-                .orElseThrow(() ->
-                        new UsernameNotFoundException("User not found"));
+        Role role = user.getRole() != null ? user.getRole() : Role.EMPLOYEE;
 
         return User.builder()
                 .username(user.getEmail())
                 .password(user.getPassword())
-                .authorities("USER")
+                .authorities("ROLE_" + role.name())
+                .disabled(!user.isActiveAccount())
                 .build();
     }
 }

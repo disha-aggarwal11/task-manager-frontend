@@ -1,0 +1,31 @@
+# Multi-stage build for Spring Boot backend on Vercel Container Functions
+FROM maven:3.9-eclipse-temurin-17-alpine AS build
+WORKDIR /app
+
+# Cache dependencies first
+COPY pom.xml .
+RUN mvn -B -q dependency:go-offline
+
+# Build the executable jar
+COPY src ./src
+RUN mvn -B -q clean package -DskipTests
+
+FROM eclipse-temurin:17-jre-alpine
+WORKDIR /app
+
+# Run as non-root user with writable temp upload directory
+RUN addgroup -S appgroup && adduser -S appuser -G appgroup \
+    && mkdir -p /tmp/uploads/audio \
+    && chown -R appuser:appgroup /app /tmp/uploads
+
+COPY --from=build --chown=appuser:appgroup /app/target/*.jar /app/app.jar
+USER appuser
+
+ENV PORT=8080
+ENV SPRING_PROFILES_ACTIVE=prod
+ENV UPLOAD_DIR=/tmp/uploads/audio
+
+EXPOSE 8080
+
+# Tune JVM for container memory and faster cold starts
+ENTRYPOINT ["sh", "-c", "exec java -XX:MaxRAMPercentage=70.0 -XX:TieredStopAtLevel=1 -Djava.security.egd=file:/dev/./urandom -Dserver.port=${PORT:-8080} -jar /app/app.jar"]

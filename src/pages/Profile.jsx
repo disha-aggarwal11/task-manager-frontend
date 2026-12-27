@@ -127,6 +127,9 @@ const Profile = () => {
         managerId: updated.managerId,
         managerName: updated.managerName,
         active: updated.active,
+        organisationId: updated.organisationId ?? user?.organisationId,
+        organisationName: updated.organisationName ?? user?.organisationName,
+        joinCode: updated.joinCode ?? user?.joinCode,
       };
       setUser(nextUser);
       setStoredUser(nextUser);

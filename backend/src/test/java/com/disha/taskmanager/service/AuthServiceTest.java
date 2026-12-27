@@ -1,12 +1,15 @@
 package com.disha.taskmanager.service;
 
+import com.disha.taskmanager.dto.LoginRequest;
 import com.disha.taskmanager.dto.LoginResponse;
 import com.disha.taskmanager.dto.SignupRequest;
-import com.disha.taskmanager.dto.UserResponse;
+import com.disha.taskmanager.entity.Organisation;
+import com.disha.taskmanager.entity.RefreshToken;
 import com.disha.taskmanager.entity.Role;
 import com.disha.taskmanager.entity.UserEntity;
 import com.disha.taskmanager.exception.InvalidCredentialsException;
 import com.disha.taskmanager.repository.DepartmentRepository;
+import com.disha.taskmanager.repository.OrganisationRepository;
 import com.disha.taskmanager.repository.UserRepository;
 import com.disha.taskmanager.security.JwtService;
 import org.junit.jupiter.api.Test;
@@ -16,15 +19,13 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.util.Optional;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
-import com.disha.taskmanager.dto.LoginRequest;
-import com.disha.taskmanager.entity.RefreshToken;
 
 @ExtendWith(MockitoExtension.class)
 class AuthServiceTest {
@@ -34,6 +35,9 @@ class AuthServiceTest {
 
     @Mock
     private DepartmentRepository departmentRepository;
+
+    @Mock
+    private OrganisationRepository organisationRepository;
 
     @Mock
     private PasswordEncoder passwordEncoder;
@@ -47,209 +51,116 @@ class AuthServiceTest {
     @InjectMocks
     private AuthService authService;
 
-    // ===========================
-    // Test 1 : Duplicate Email
-    // ===========================
     @Test
-    void signupShouldThrowExceptionWhenEmailAlreadyExists() {
-
-        // Arrange
-        SignupRequest request = new SignupRequest(
-                "Kiara",
-                "kiara@gmail.com",
-                "kiara123"
-        );
-
+    void signupShouldThrowConflictWhenEmailAlreadyExists() {
+        SignupRequest request = new SignupRequest("Kiara", "kiara@gmail.com", "kiara123");
         UserEntity existingUser = new UserEntity();
         existingUser.setEmail("kiara@gmail.com");
 
-        when(repository.findByEmail(request.email()))
-                .thenReturn(Optional.of(existingUser));
+        when(repository.findByEmailIgnoreCase("kiara@gmail.com")).thenReturn(Optional.of(existingUser));
 
-        // Act & Assert
-        assertThrows(
-                InvalidCredentialsException.class,
+        ResponseStatusException ex = assertThrows(
+                ResponseStatusException.class,
                 () -> authService.signup(request)
         );
-
-        // Verify save() is never called
-        verify(repository, never()).save(any(UserEntity.class));
+        assertEquals(409, ex.getStatusCode().value());
+        verify(repository, never()).saveAndFlush(any(UserEntity.class));
     }
 
-    // ===========================
-    // Test 2 : Successful Signup
-    // ===========================
     @Test
-    void signupShouldSaveUserSuccessfully() {
+    void signupShouldCreatePersonalWorkspaceAndReturnTokens() {
+        SignupRequest request = new SignupRequest("Kiara", "kiara@gmail.com", "kiara123");
+        Organisation org = new Organisation("Kiara's Workspace", "KIAR-1234");
+        org.setId(9L);
 
-        // Arrange
-        SignupRequest request = new SignupRequest(
-                "Kiara",
-                "kiara@gmail.com",
-                "kiara123"
-        );
+        when(repository.findByEmailIgnoreCase("kiara@gmail.com")).thenReturn(Optional.empty());
+        when(organisationRepository.existsByJoinCodeIgnoreCase(anyString())).thenReturn(false);
+        when(organisationRepository.save(any(Organisation.class))).thenReturn(org);
+        when(passwordEncoder.encode("kiara123")).thenReturn("encodedPassword");
 
-        // Email does not exist
-        when(repository.findByEmail(request.email()))
-                .thenReturn(Optional.empty());
+        when(repository.saveAndFlush(any(UserEntity.class))).thenAnswer(inv -> {
+            UserEntity u = inv.getArgument(0);
+            u.setId(1L);
+            return u;
+        });
 
-        // Mock password encoding
-        when(passwordEncoder.encode(request.password()))
-                .thenReturn("encodedPassword");
+        RefreshToken rt = new RefreshToken();
+        rt.setToken("refresh-token");
+        when(jwtService.generateAccessToken(any(UserEntity.class))).thenReturn("access-token");
+        when(refreshTokenService.createRefreshToken(any(UserEntity.class), eq(false))).thenReturn(rt);
 
-        // Fake saved user returned by repository
-        UserEntity savedUser = new UserEntity();
-        savedUser.setId(1L);
-        savedUser.setUsername("Kiara");
-        savedUser.setEmail("kiara@gmail.com");
-        savedUser.setPassword("encodedPassword");
-        savedUser.setRole(Role.USER);
+        LoginResponse response = authService.signup(request);
 
-        when(repository.save(any(UserEntity.class)))
-                .thenReturn(savedUser);
+        ArgumentCaptor<UserEntity> captor = ArgumentCaptor.forClass(UserEntity.class);
+        verify(repository).saveAndFlush(captor.capture());
+        UserEntity saved = captor.getValue();
 
-        // Act
-        UserResponse response = authService.signup(request);
+        assertEquals("Kiara", saved.getUsername());
+        assertEquals("kiara@gmail.com", saved.getEmail());
+        assertEquals("encodedPassword", saved.getPassword());
+        assertEquals(Role.EMPLOYEE, saved.getRole());
 
-        // Capture the user passed to repository.save()
-        ArgumentCaptor<UserEntity> captor =
-                ArgumentCaptor.forClass(UserEntity.class);
-
-        verify(repository).save(captor.capture());
-
-        UserEntity capturedUser = captor.getValue();
-
-        // Verify captured entity
-        assertEquals("Kiara", capturedUser.getUsername());
-        assertEquals("kiara@gmail.com", capturedUser.getEmail());
-        assertEquals("encodedPassword", capturedUser.getPassword());
-        assertEquals(Role.EMPLOYEE, capturedUser.getRole());
-
-        // Verify returned response
-        assertEquals(1L, response.id());
-        assertEquals("Kiara", response.username());
-        assertEquals("kiara@gmail.com", response.email());
-
-        // Verify interactions
-        verify(passwordEncoder).encode(request.password());
-        verify(repository).findByEmail(request.email());
-        verify(repository).save(any(UserEntity.class));
+        assertEquals("access-token", response.accessToken());
+        assertEquals("refresh-token", response.refreshToken());
+        assertEquals(1L, response.user().id());
     }
+
     @Test
     void loginShouldReturnTokensWhenCredentialsAreValid() {
-
-        // Arrange
-        LoginRequest request = new LoginRequest(
-                "kiara@gmail.com",
-                "kiara123"
-        );
+        LoginRequest request = new LoginRequest("kiara@gmail.com", "kiara123");
+        Organisation org = new Organisation("Acme", "ACME-1234");
+        org.setId(1L);
 
         UserEntity user = new UserEntity();
         user.setId(1L);
         user.setUsername("Kiara");
         user.setEmail("kiara@gmail.com");
         user.setPassword("encodedPassword");
-        user.setRole(Role.USER);
+        user.setRole(Role.EMPLOYEE);
+        user.setActive(true);
+        user.setOrganisation(org);
 
         RefreshToken refreshToken = new RefreshToken();
         refreshToken.setToken("refresh-token");
 
-        when(repository.findByEmail(request.email()))
-                .thenReturn(Optional.of(user));
+        when(repository.findByEmailIgnoreCase("kiara@gmail.com")).thenReturn(Optional.of(user));
+        when(passwordEncoder.matches("kiara123", "encodedPassword")).thenReturn(true);
+        when(jwtService.generateAccessToken(user)).thenReturn("access-token");
+        when(refreshTokenService.createRefreshToken(eq(user), anyBoolean())).thenReturn(refreshToken);
 
-        when(passwordEncoder.matches(
-                request.password(),
-                user.getPassword()))
-                .thenReturn(true);
-
-        when(jwtService.generateToken(user))
-                .thenReturn("access-token");
-
-        when(refreshTokenService.createRefreshToken(eq(user), anyBoolean()))
-                .thenReturn(refreshToken);
-
-        // Act
         LoginResponse response = authService.login(request);
 
-        // Assert
         assertEquals("access-token", response.accessToken());
         assertEquals("refresh-token", response.refreshToken());
-
-        verify(repository).findByEmail(request.email());
-        verify(passwordEncoder).matches(
-                request.password(),
-                user.getPassword());
-
-        verify(jwtService).generateToken(user);
-        verify(refreshTokenService).createRefreshToken(eq(user), anyBoolean());
     }
+
     @Test
-    void loginShouldThrowExceptionWhenUserDoesNotExist() {
+    void loginShouldRunDummyHashWhenUserDoesNotExist() {
+        LoginRequest request = new LoginRequest("unknown@gmail.com", "password123");
+        when(repository.findByEmailIgnoreCase("unknown@gmail.com")).thenReturn(Optional.empty());
 
-        // Arrange
-        LoginRequest request = new LoginRequest(
-                "unknown@gmail.com",
-                "password123"
-        );
+        assertThrows(InvalidCredentialsException.class, () -> authService.login(request));
 
-        when(repository.findByEmail(request.email()))
-                .thenReturn(Optional.empty());
-
-        // Act & Assert
-        assertThrows(
-                InvalidCredentialsException.class,
-                () -> authService.login(request)
-        );
-
-        // Verify
-        verify(repository).findByEmail(request.email());
-
-        verify(passwordEncoder, never())
-                .matches(anyString(), anyString());
-
-        verify(jwtService, never())
-                .generateToken(any(UserEntity.class));
-
-        verify(refreshTokenService, never())
-                .createRefreshToken(any(UserEntity.class));
+        // Timing mitigation verifies BCrypt runs even for unknown users
+        verify(passwordEncoder).matches(eq("password123"), anyString());
+        verify(jwtService, never()).generateAccessToken(any());
+        verify(refreshTokenService, never()).createRefreshToken(any(), anyBoolean());
     }
+
     @Test
-    void loginShouldThrowExceptionWhenPasswordIsIncorrect() {
-
-        // Arrange
-        LoginRequest request = new LoginRequest(
-                "kiara@gmail.com",
-                "wrongPassword"
-        );
-
+    void loginShouldRejectIncorrectPassword() {
+        LoginRequest request = new LoginRequest("kiara@gmail.com", "wrongPassword");
         UserEntity user = new UserEntity();
         user.setEmail("kiara@gmail.com");
         user.setPassword("encodedPassword");
+        user.setActive(true);
 
-        when(repository.findByEmail(request.email()))
-                .thenReturn(Optional.of(user));
+        when(repository.findByEmailIgnoreCase("kiara@gmail.com")).thenReturn(Optional.of(user));
+        when(passwordEncoder.matches("wrongPassword", "encodedPassword")).thenReturn(false);
 
-        when(passwordEncoder.matches(
-                request.password(),
-                user.getPassword()))
-                .thenReturn(false);
+        assertThrows(InvalidCredentialsException.class, () -> authService.login(request));
 
-        // Act & Assert
-        assertThrows(
-                InvalidCredentialsException.class,
-                () -> authService.login(request)
-        );
-
-        // Verify
-        verify(repository).findByEmail(request.email());
-
-        verify(passwordEncoder)
-                .matches(request.password(), user.getPassword());
-
-        verify(jwtService, never())
-                .generateToken(any(UserEntity.class));
-
-        verify(refreshTokenService, never())
-                .createRefreshToken(any(UserEntity.class));
+        verify(jwtService, never()).generateAccessToken(any());
+        verify(refreshTokenService, never()).createRefreshToken(any(), anyBoolean());
     }
 }

@@ -12,8 +12,11 @@ import java.time.LocalDate;
         name = "information_entries",
         indexes = {
                 @Index(name = "idx_info_given_by", columnList = "given_by_id"),
+                @Index(name = "idx_info_given_by_date", columnList = "given_by_id, info_date"),
                 @Index(name = "idx_info_recipient", columnList = "recipient_id"),
-                @Index(name = "idx_info_date", columnList = "info_date")
+                @Index(name = "idx_info_recipient_date", columnList = "recipient_id, info_date"),
+                @Index(name = "idx_info_date", columnList = "info_date"),
+                @Index(name = "idx_info_audio_url", columnList = "audio_url")
         }
 )
 public class InformationEntity {

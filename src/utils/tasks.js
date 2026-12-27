@@ -98,6 +98,14 @@ export const getPriorityBadgeClass = (priority) => {
 };
 
 export const getApiErrorMessage = (error, fallback = 'Something went wrong. Please try again.') => {
+  if (error?.response?.status === 429) {
+    const retryAfter = error.response.headers?.['retry-after'];
+    if (retryAfter) {
+      return `Too many requests. Please wait ${retryAfter} seconds and try again.`;
+    }
+    return 'Too many requests. Please wait a moment and try again.';
+  }
+
   const responseData = error?.response?.data;
 
   if (typeof responseData === 'string' && responseData.trim()) return responseData;

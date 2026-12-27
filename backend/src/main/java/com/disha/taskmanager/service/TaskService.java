@@ -279,10 +279,28 @@ public class TaskService {
         if (!isExec && !isAssigner)
             throw new ResponseStatusException(HttpStatus.FORBIDDEN,
                     "Only the assigner or MD/Admin can send a reminder.");
+
+        // Tenant isolation: executives can only remind tasks within their own organisation
+        boolean isAdmin = sender.getRole() == com.disha.taskmanager.entity.Role.ADMIN;
+        if (!isAdmin && !isAssigner) {
+            Long senderOrgId = sender.getOrganisation() != null ? sender.getOrganisation().getId() : null;
+            Long taskOrgId = (task.getUser() != null && task.getUser().getOrganisation() != null)
+                    ? task.getUser().getOrganisation().getId() : null;
+            if (senderOrgId == null || !senderOrgId.equals(taskOrgId)) {
+                throw new ResponseStatusException(HttpStatus.FORBIDDEN,
+                        "You can only send reminders for tasks in your own organisation.");
+            }
+        }
+
         UserEntity recipient = task.getAssignedTo() != null ? task.getAssignedTo() : task.getUser();
         if (recipient == null)
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Task has no recipient.");
-        String text = (message != null && !message.isBlank()) ? message.trim()
+        String trimmedMessage = (message != null) ? message.trim() : "";
+        if (trimmedMessage.length() > 500) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "Reminder message must be at most 500 characters.");
+        }
+        String text = !trimmedMessage.isEmpty() ? trimmedMessage
                 : "Reminder from " + sender.getUsername() + ": Please update or complete \""
                 + task.getTitle() + "\".";
         reminderRepository.save(new TaskReminder(task, sender, recipient, text));

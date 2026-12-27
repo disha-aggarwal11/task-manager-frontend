@@ -15,13 +15,23 @@ const AudioRecorder = ({ value, onChange, disabled = false }) => {
   const [error, setError] = useState('');
   const [previewUrl, setPreviewUrl] = useState('');
 
+  const streamRef = useRef(null);
+
   useEffect(() => {
     return () => {
       if (timerRef.current) window.clearInterval(timerRef.current);
-      if (previewUrl) URL.revokeObjectURL(previewUrl);
       if (mediaRecorderRef.current && mediaRecorderRef.current.state === 'recording') {
         mediaRecorderRef.current.stop();
       }
+      if (streamRef.current) {
+        streamRef.current.getTracks().forEach((track) => track.stop());
+      }
+    };
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (previewUrl) URL.revokeObjectURL(previewUrl);
     };
   }, [previewUrl]);
 
@@ -52,6 +62,7 @@ const AudioRecorder = ({ value, onChange, disabled = false }) => {
     }
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      streamRef.current = stream;
       const recorder = new MediaRecorder(stream);
       chunksRef.current = [];
 
@@ -63,6 +74,7 @@ const AudioRecorder = ({ value, onChange, disabled = false }) => {
 
       recorder.onstop = async () => {
         stream.getTracks().forEach((track) => track.stop());
+        streamRef.current = null;
         if (timerRef.current) {
           window.clearInterval(timerRef.current);
           timerRef.current = null;

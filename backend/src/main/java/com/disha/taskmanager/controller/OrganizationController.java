@@ -5,6 +5,7 @@ import com.disha.taskmanager.dto.OrganisationResponse;
 import com.disha.taskmanager.dto.UpdateUserOrgRequest;
 import com.disha.taskmanager.dto.UserResponse;
 import com.disha.taskmanager.service.OrganizationService;
+import jakarta.validation.Valid;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
@@ -68,7 +69,7 @@ public class OrganizationController {
     @PutMapping("/employees/{id}")
     public ResponseEntity<UserResponse> updateEmployeeOrg(
             @PathVariable Long id,
-            @RequestBody UpdateUserOrgRequest request,
+            @Valid @RequestBody UpdateUserOrgRequest request,
             Authentication auth) {
         return ResponseEntity.ok(service.updateEmployeeOrg(id, request, email(auth)));
     }

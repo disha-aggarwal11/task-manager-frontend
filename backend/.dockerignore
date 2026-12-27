@@ -1,0 +1,16 @@
+target/
+.idea/
+.mvn/
+.git/
+.gitignore
+.gitattributes
+HELP.md
+README.md
+mvnw
+mvnw.cmd
+package-lock.json
+uploads/
+src/main/resources/application-dev.properties
+src/test/
+*.log
+*.iml

@@ -60,13 +60,21 @@ public class TaskController {
         service.delete(id, requireEmail(authentication));
     }
 
+    private static final int MAX_PAGE_SIZE = 100;
+    private static final java.util.Set<String> ALLOWED_SORT_FIELDS = java.util.Set.of(
+            "id", "title", "dueDate", "dateGiven", "completed", "completedAt", "priority"
+    );
+
     @GetMapping
     public Page<TaskResponse> getTasks(
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "5") int size,
             @RequestParam(defaultValue = "id") String sortBy,
             Authentication authentication) {
-        return service.getTasks(page, size, sortBy, requireEmail(authentication));
+        int safePage = Math.max(0, page);
+        int safeSize = Math.min(MAX_PAGE_SIZE, Math.max(1, size));
+        String safeSort = ALLOWED_SORT_FIELDS.contains(sortBy) ? sortBy : "id";
+        return service.getTasks(safePage, safeSize, safeSort, requireEmail(authentication));
     }
 
     // ── Progress / Complete / Remind ──────────────────────────────────────────
@@ -82,7 +90,7 @@ public class TaskController {
     @PostMapping("/{id}/complete")
     public TaskResponse completeTask(
             @PathVariable Long id,
-            @RequestBody(required = false) CompleteTaskRequest request,
+            @Valid @RequestBody(required = false) CompleteTaskRequest request,
             Authentication authentication) {
         return service.completeTask(id, request, requireEmail(authentication));
     }

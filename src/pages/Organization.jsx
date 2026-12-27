@@ -642,7 +642,7 @@ const Organization = () => {
                   disabled={empSaving}
                   className="h-12 w-full rounded-[10px] border border-neutral-200 bg-white px-3.5 text-sm text-neutral-900 focus:border-[#1d5335] focus:outline-none focus:ring-4 focus:ring-[#1d5335]/10"
                 >
-                  {ROLE_OPTIONS.map((opt) => (
+                  {ROLE_OPTIONS.filter((opt) => opt.value !== 'ADMIN' || user?.role === 'ADMIN').map((opt) => (
                     <option key={opt.value} value={opt.value}>
                       {opt.label}
                     </option>

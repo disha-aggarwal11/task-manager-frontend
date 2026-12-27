@@ -179,13 +179,17 @@ class TaskServiceTest {
 
     @Test
     void assignTasksShouldComputeDueDateAndMarkMdTasksNotInterDept() {
+        com.disha.taskmanager.entity.Organisation org = new com.disha.taskmanager.entity.Organisation("Acme", "ACME-1");
+        org.setId(1L);
         UserEntity md = new UserEntity(10L, "MD", "md@company.com", "pw");
         md.setRole(Role.MD);
+        md.setOrganisation(org);
         UserEntity emp = new UserEntity(20L, "Ravi", "ravi@company.com", "pw");
         emp.setRole(Role.EMPLOYEE);
+        emp.setOrganisation(org);
 
         when(userRepository.findByEmail("md@company.com")).thenReturn(Optional.of(md));
-        when(userRepository.findAllByOrderByUsernameAsc()).thenReturn(List.of(emp));
+        when(userRepository.findByOrganisationIdAndActiveIsTrueOrderByUsernameAsc(1L)).thenReturn(List.of(emp));
         when(repository.saveAll(anyList())).thenAnswer(inv -> inv.getArgument(0));
 
         LocalDate today = LocalDate.of(2026, 12, 19);
@@ -203,6 +207,9 @@ class TaskServiceTest {
 
     @Test
     void assignTasksShouldForbidEmployeeFromAssigningToAll() {
+        com.disha.taskmanager.entity.Organisation org = new com.disha.taskmanager.entity.Organisation("Acme", "ACME-1");
+        org.setId(1L);
+        user.setOrganisation(org);
         when(userRepository.findByEmail(USER_EMAIL)).thenReturn(Optional.of(user));
 
         AssignTaskRequest req = new AssignTaskRequest(

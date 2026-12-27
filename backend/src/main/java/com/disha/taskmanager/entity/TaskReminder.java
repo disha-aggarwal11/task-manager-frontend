@@ -8,7 +8,8 @@ import java.time.LocalDateTime;
         name = "task_reminders",
         indexes = {
                 @Index(name = "idx_reminders_task", columnList = "task_id"),
-                @Index(name = "idx_reminders_recipient", columnList = "recipient_id")
+                @Index(name = "idx_reminders_recipient", columnList = "recipient_id"),
+                @Index(name = "idx_reminders_recipient_sent", columnList = "recipient_id, sent_at")
         }
 )
 public class TaskReminder {
