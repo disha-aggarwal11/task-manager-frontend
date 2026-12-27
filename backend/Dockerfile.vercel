@@ -19,6 +19,8 @@ RUN addgroup -S appgroup && adduser -S appuser -G appgroup \
     && chown -R appuser:appgroup /app /tmp/uploads
 
 COPY --from=build --chown=appuser:appgroup /app/target/*.jar /app/app.jar
+COPY --chown=appuser:appgroup entrypoint.sh /app/entrypoint.sh
+RUN sed -i 's/\r$//' /app/entrypoint.sh && chmod +x /app/entrypoint.sh
 USER appuser
 
 ENV PORT=8080
@@ -27,5 +29,4 @@ ENV UPLOAD_DIR=/tmp/uploads/audio
 
 EXPOSE 8080
 
-# Tune JVM for container memory and faster cold starts
-ENTRYPOINT ["sh", "-c", "exec java -XX:MaxRAMPercentage=70.0 -XX:TieredStopAtLevel=1 -Djava.security.egd=file:/dev/./urandom -Dserver.port=${PORT:-8080} -jar /app/app.jar"]
+ENTRYPOINT ["/app/entrypoint.sh"]
